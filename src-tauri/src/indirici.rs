@@ -103,6 +103,15 @@ static TEST_HIZ_SINIRI: Mutex<Option<String>> = Mutex::new(None);
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const GECICI_UZANTILAR: [&str; 3] = ["part", "ytdl", "temp"];
+/// Listelenen / çalınabilen ses dosyası uzantıları
+const SES_UZANTILARI: [&str; 9] = ["mp3", "m4a", "opus", "ogg", "webm", "aac", "flac", "wav", "mka"];
+/// Normalleştirme öncesi indirilen kaynak dosyanın ad işareti
+const KAYNAK_ISARETI: &str = ".kaynak.";
+
+fn ses_dosyasi_mi(ad: &str, yol: &Path) -> bool {
+    // Kaynak (normalleştirilmemiş) ve yarım kalmış ara dosyalar (.f251.webm, .temp.m4a ...) sayılmaz
+    SES_UZANTILARI.contains(&uzanti(yol).as_str()) && !ara_dosya_mi(ad, yol)
+}
 
 fn kilit() -> MutexGuard<'static, Durum> {
     // Zehirlenmiş kilit de kullanılabilir; işçi panik yapsa bile kuyruk kilitlenmesin
@@ -160,7 +169,7 @@ fn dosya_bul(video_id: &str) -> Option<(String, u64, f64)> {
     let isaret = format!("[{video_id}]");
     klasor_dosyalari()
         .into_iter()
-        .filter(|(ad, yol, m)| ad.contains(&isaret) && !gecici_mi(yol) && m.len() > 0)
+        .filter(|(ad, yol, m)| ad.contains(&isaret) && ses_dosyasi_mi(ad, yol) && m.len() > 0)
         .map(|(ad, _, m)| (ad, m.len(), mtime(&m)))
         .max_by(|a, b| a.2.partial_cmp(&b.2).unwrap_or(std::cmp::Ordering::Equal))
 }
@@ -171,6 +180,8 @@ fn ara_dosya_mi(ad: &str, yol: &Path) -> bool {
     gecici_mi(yol)
         || kucuk.contains(".part")
         || kucuk.contains(".temp.")
+        || kucuk.contains(KAYNAK_ISARETI)
+        || ["jpg", "jpeg", "webp", "png"].contains(&uzanti(yol).as_str())
         || ARA_FORMAT_RE.is_match(&kucuk)
 }
 
@@ -296,17 +307,30 @@ async fn sureci_oldur(child: &mut tokio::process::Child) {
     let _ = child.start_kill();
 }
 
-fn ytdlp_komutu(video_id: &str, klasor: &Path) -> Result<Command, String> {
+fn ytdlp_komutu(video_id: &str, klasor: &Path, ayar: &crate::ses::IndirmeAyarlari) -> Result<Command, String> {
     let ytdlp = crate::ayarlar::sidecar_yolu("yt-dlp")
         .ok_or_else(|| "yt-dlp bulunamadı; uygulamayı yeniden kurun.".to_string())?;
     let ffmpeg = crate::ayarlar::sidecar_yolu("ffmpeg");
     let mut c = Command::new(ytdlp);
+    let mut ad_eki = "";
     match &ffmpeg {
         Some(f) => {
-            c.args(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "192K"])
-                .arg("--embed-metadata")
-                .arg("--ffmpeg-location")
-                .arg(f);
+            c.args(["-f", "bestaudio/best", "-x", "--embed-metadata", "--ffmpeg-location"]).arg(f);
+            match ayar.mp3_bit_hizi() {
+                // MP3 + seviyeleme: önce orijinal ses indirilir, sonra ffmpeg iki geçişle kodlar
+                Some(_) if ayar.normalize() => {
+                    c.args(["--audio-format", "best", "--write-thumbnail", "--convert-thumbnails", "jpg"]);
+                    ad_eki = ".kaynak";
+                }
+                Some(b) => {
+                    c.args(["--audio-format", "mp3", "--audio-quality", &format!("{b}K")])
+                        .args(["--embed-thumbnail", "--convert-thumbnails", "jpg"]);
+                }
+                // Orijinal: Opus/M4A yeniden kodlanmadan (yalnızca kapsayıcı değişir)
+                None => {
+                    c.args(["--audio-format", "best", "--embed-thumbnail", "--convert-thumbnails", "jpg"]);
+                }
+            }
         }
         // ffmpeg yoksa dönüştürme yapılamaz; en iyi ses dosyası olduğu gibi saklanır
         None => {
@@ -332,7 +356,7 @@ fn ytdlp_komutu(video_id: &str, klasor: &Path) -> Result<Command, String> {
     c.arg("-P")
         .arg(klasor)
         .arg("-o")
-        .arg(format!("%(title)s [{video_id}].%(ext)s"))
+        .arg(format!("%(title)s [{video_id}]{ad_eki}.%(ext)s"))
         .arg(format!("https://www.youtube.com/watch?v={video_id}"))
         .env("PYTHONIOENCODING", "utf-8")
         .stdin(Stdio::null())
@@ -344,11 +368,95 @@ fn ytdlp_komutu(video_id: &str, klasor: &Path) -> Result<Command, String> {
     Ok(c)
 }
 
+/// İş hâlâ iniyorsa son işlem aşamasını gösterir (yüzde 99, hız alanında açıklama)
+fn asama_goster(video_id: &str, metin: &str) {
+    let mut d = kilit();
+    if let Some(is_) = d.isler.iter_mut().find(|i| i.id == video_id && i.durum == "indiriliyor") {
+        is_.yuzde = 99;
+        is_.hiz = Some(metin.into());
+        is_.kalan = None;
+    }
+}
+
+/// Bu videonun eksiksiz inmiş, normalleştirilmeyi bekleyen kaynak ses dosyası
+/// (`[id].kaynak.<ses uzantısı>`). Yarım dosya (.part/.temp/.ytdl/.f251.) ya da birden çok
+/// kaynak ses dosyası (ör. ses çıkarma yarıda kalmış) varsa None.
+fn kaynak_bul(video_id: &str) -> Option<PathBuf> {
+    let isaret = format!("[{video_id}]");
+    let mut kaynaklar = Vec::new();
+    for (ad, yol, m) in klasor_dosyalari() {
+        if !ad.contains(&isaret) {
+            continue;
+        }
+        let kucuk = ad.to_lowercase();
+        let resim = ["jpg", "jpeg", "webp", "png"].contains(&uzanti(&yol).as_str());
+        // Yarıda kesilmiş seviyelemenin çıktısı; ffmpeg -y ile üzerine yazar
+        if kucuk.ends_with(".mp3.part") {
+            continue;
+        }
+        if gecici_mi(&yol) || kucuk.contains(".part") || kucuk.contains(".temp.") || ARA_FORMAT_RE.is_match(&kucuk) {
+            return None;
+        }
+        if kucuk.contains(KAYNAK_ISARETI) && !resim && SES_UZANTILARI.contains(&uzanti(&yol).as_str()) && m.len() > 0 {
+            kaynaklar.push(yol);
+        }
+    }
+    if kaynaklar.len() == 1 { kaynaklar.pop() } else { None }
+}
+
+/// yt-dlp bittikten sonra: gerekirse iki geçişli seviyeleme + MP3, ardından ses yüksekliği ölçümü.
+/// Ok(true): durduruldu (kaynak dosya kalır; devamda yeniden indirilmez, doğrudan buradan sürer).
+async fn son_islem(
+    video_id: &str,
+    klasor: &Path,
+    ayar: &crate::ses::IndirmeAyarlari,
+    durdur: &Notify,
+) -> Result<bool, String> {
+    if let (true, Some(bit_hizi)) = (ayar.normalize(), ayar.mp3_bit_hizi()) {
+        if let Some(kaynak) = kaynak_bul(video_id) {
+            asama_goster(video_id, "normalleştiriliyor");
+            let ad = kaynak.file_name().map(|a| a.to_string_lossy().into_owned()).unwrap_or_default();
+            let i = ad.rfind(KAYNAK_ISARETI).unwrap_or(ad.len());
+            let kok = &ad[..i];
+            let hedef = klasor.join(format!("{kok}.mp3"));
+            let kapak = ["jpg", "jpeg"]
+                .iter()
+                .map(|u| klasor.join(format!("{kok}{KAYNAK_ISARETI}{u}")))
+                .find(|p| p.is_file());
+            if !crate::ses::normalize_mp3(&kaynak, kapak.as_deref(), &hedef, bit_hizi, durdur).await? {
+                return Ok(true);
+            }
+            let _ = std::fs::remove_file(&kaynak);
+            if let Some(k) = &kapak {
+                let _ = std::fs::remove_file(k);
+            }
+        } else if dosya_bul(video_id).is_none() {
+            return Err("İndirilen ses dosyası bulunamadı.".into());
+        }
+    }
+    if let Some((ad, _, _)) = dosya_bul(video_id) {
+        asama_goster(video_id, "ses seviyesi ölçülüyor");
+        match crate::ses::olc(&klasor.join(&ad)).await {
+            Ok(bilgi) => crate::ses::seviye_kaydet(&ad, bilgi),
+            // Ölçüm başarısızsa iş yine biter; oynatıcı gerekirse sonra ölçer
+            Err(e) => eprintln!("ses seviyesi ölçülemedi ({ad}): {e}"),
+        }
+    }
+    Ok(false)
+}
+
 /// Tek bir işi indirir ve durumunu günceller. `durdur` sinyali gelirse süreci öldürür.
 async fn tek_is(video_id: String, durdur: Arc<Notify>) {
+    // Ayarlar iş başlarken alınır; indirme sürerken değişse de bu işi etkilemez
+    let ayar = crate::ses::ayarlar();
     let sonuc: Result<bool, String> = async {
         let k = klasor_hazir()?;
-        let mut child = ytdlp_komutu(&video_id, &k)?
+        // Seviyeleme sırasında duraklatılmış iş: kaynak zaten tam inmiş, yt-dlp'yi atla
+        // (yt-dlp "--audio-format best" ile bitmiş dosyayı tanımaz, baştan indirirdi)
+        if ayar.normalize() && kaynak_bul(&video_id).is_some() {
+            return son_islem(&video_id, &k, &ayar, &durdur).await;
+        }
+        let mut child = ytdlp_komutu(&video_id, &k, &ayar)?
             .spawn()
             .map_err(|e| format!("yt-dlp başlatılamadı: {e}"))?;
         let mut out = BufReader::new(child.stdout.take().expect("stdout"));
@@ -381,10 +489,13 @@ async fn tek_is(video_id: String, durdur: Arc<Notify>) {
         }
         let durum = child.wait().await.map_err(|e| e.to_string())?;
         let hata = hata_gorevi.await.ok().flatten();
-        if olduruldu || durum.success() {
-            Ok(olduruldu)
-        } else {
+        if olduruldu {
+            Ok(true)
+        } else if !durum.success() {
             Err(hata_metni(hata.as_deref().unwrap_or("")))
+        } else {
+            // Ok(true): son işlem sırasında durduruldu (öldürülmüş gibi davranılır)
+            son_islem(&video_id, &k, &ayar, &durdur).await
         }
     }
     .await;
@@ -618,6 +729,7 @@ pub async fn indirme_durum() -> Result<IndirmeDurumu, String> {
     }
     let mut indirilen: Vec<String> = klasor_dosyalari()
         .into_iter()
+        .filter(|(ad, yol, m)| ses_dosyasi_mi(ad, yol) && m.len() > 0)
         .filter_map(|(ad, _, _)| DOSYA_ID_RE.captures(&ad).map(|c| c[1].to_string()))
         .collect();
     indirilen.sort();
@@ -723,7 +835,7 @@ pub async fn kuyruk_devam() -> Result<bool, String> {
 pub async fn indirmeler_dosyalar() -> Result<DosyaListesi, String> {
     let mut dosyalar: Vec<Dosya> = klasor_dosyalari()
         .into_iter()
-        .filter(|(_, yol, _)| !gecici_mi(yol))
+        .filter(|(ad, yol, m)| ses_dosyasi_mi(ad, yol) && m.len() > 0)
         .map(|(ad, _, m)| Dosya { ad, boyut: m.len(), tarih: mtime(&m) })
         .collect();
     dosyalar.sort_by(|a, b| b.tarih.partial_cmp(&a.tarih).unwrap_or(std::cmp::Ordering::Equal));
@@ -802,6 +914,13 @@ mod testler {
         assert_eq!(hata_metni("ERROR: bir şey"), "bir şey");
         assert!(KIMLIK_RE.is_match("jNQXAC9IVRw"));
         assert!(!KIMLIK_RE.is_match("a b"));
+        let ses = |ad: &str| ses_dosyasi_mi(ad, Path::new(ad));
+        assert!(ses("Şarkı [jNQXAC9IVRw].opus") && ses("a [jNQXAC9IVRw].m4a") && ses("a [x1234567].mp3"));
+        assert!(!ses("a [jNQXAC9IVRw].kaynak.opus"));
+        assert!(!ses("a [jNQXAC9IVRw].webm.part") && !ses("a [jNQXAC9IVRw].f251.webm"));
+        assert!(!ses("a [jNQXAC9IVRw].jpg") && !ses("a [jNQXAC9IVRw].mp3.part"));
+        assert_eq!(&DOSYA_ID_RE.captures("a b [jNQXAC9IVRw].opus").unwrap()[1], "jNQXAC9IVRw");
+        assert!(DOSYA_ID_RE.captures("a [jNQXAC9IVRw].kaynak.opus").is_none());
     }
 
     #[tokio::test]
@@ -861,7 +980,7 @@ mod testler {
         assert_eq!(i.yuzde, 100);
         let mp3 = i.dosya.clone().unwrap();
         let mp3_boyut = std::fs::metadata(Path::new(KLASOR).join(&mp3)).unwrap().len();
-        assert!(mp3.ends_with(".mp3") && mp3_boyut > 0);
+        assert!(ses_dosyasi_mi(&mp3, Path::new(&mp3)) && mp3_boyut > 0);
         println!("[ok] bitti: {mp3} ({mp3_boyut} bayt); klasör: {:?}", id_dosyalari(id));
         assert!(dosya_yolu(mp3.clone()).await.is_ok());
         assert!(dosya_yolu("..\\x.mp3".into()).await.is_err());

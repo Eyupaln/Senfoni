@@ -275,6 +275,74 @@ body.muzik-caliyor .sarki.caliyor .sira { animation: ekolayzir .9s steps(1) infi
 .ses:hover input[type="range"]::-webkit-slider-thumb { opacity: 1; }
 .ses input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
 
+/* ---------- Ekolayzır düğmesi ve penceresi ---------- */
+.oynatici-sag .eq-dugme {
+  width: 32px; height: 32px; display: grid; place-items: center;
+  color: var(--soluk); border-radius: 8px;
+}
+.eq-dugme svg { width: 20px; height: 20px; display: block; }
+.oynatici-sag .eq-dugme:hover, .eq-dugme[aria-expanded="true"] { color: var(--yazi); }
+.eq-dugme.aktif { color: var(--vurgu-acik); }
+.eq-dugme[aria-expanded="true"] { background: rgba(101, 70, 232, .22); }
+
+.eq-panel {
+  position: fixed; z-index: 40;
+  width: min(330px, calc(100vw - 16px));
+  padding: 14px 16px 16px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #2a2050, #1b1533);
+  border: 1px solid rgba(123, 97, 240, .35);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .55);
+  color: var(--yazi); font-size: 14px;
+}
+.eq-ust { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.eq-ust h3 { margin: 0; font-size: 17px; }
+.eq-kapat {
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--soluk); font-size: 14px; cursor: pointer;
+}
+.eq-kapat:hover { background: rgba(255, 255, 255, .08); color: var(--yazi); }
+.eq-not {
+  margin: 0 0 10px; padding: 8px 10px; border-radius: 8px;
+  background: rgba(18, 16, 24, .55); color: var(--soluk); font-size: 13px;
+}
+.eq-profil { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; color: var(--soluk); font-size: 13px; }
+.eq-profil select, .indirme-kalite select {
+  flex: 1; min-width: 0; padding: 7px 10px; border-radius: 8px;
+  border: 1px solid var(--cizgi); background: var(--arka); color: var(--yazi);
+  font: inherit; font-size: 14px; cursor: pointer;
+}
+.eq-bantlar { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.eq-bant { display: grid; grid-template-columns: 54px 1fr 54px; align-items: center; gap: 10px; }
+.eq-frekans { color: var(--soluk); font-size: 12px; }
+.eq-deger { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.eq-bant input[type="range"] {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 6px; border-radius: 4px; outline: none; cursor: pointer; margin: 0;
+  /* Orta çizgiden (0 dB) değere kadar dolu */
+  background: linear-gradient(to right,
+    var(--vurgu-koyu) var(--sol, 50%), var(--vurgu) var(--sol, 50%),
+    var(--vurgu) var(--sag, 50%), var(--vurgu-koyu) var(--sag, 50%));
+}
+.eq-bant input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+  background: #fff; box-shadow: 0 0 0 3px var(--vurgu);
+}
+.eq-bant input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--vurgu), 0 0 0 6px rgba(123, 97, 240, .35); }
+.eq-anahtar { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; cursor: pointer; }
+.eq-anahtar input, .kalite-onay input { accent-color: var(--vurgu); width: 16px; height: 16px; margin: 0; }
+.eq-alt { display: flex; justify-content: flex-end; margin-top: 12px; }
+.eq-sifirla {
+  padding: 7px 14px; border: 1px solid rgba(123, 97, 240, .45); border-radius: 8px;
+  background: transparent; color: var(--yazi); font-size: 13px; cursor: pointer;
+}
+.eq-sifirla:hover { background: rgba(101, 70, 232, .22); }
+.eq-panel.devre-disi .eq-profil,
+.eq-panel.devre-disi .eq-bantlar,
+.eq-panel.devre-disi .eq-anahtar,
+.eq-panel.devre-disi .eq-alt { opacity: .45; }
+.eq-panel.devre-disi input, .eq-panel.devre-disi select, .eq-panel.devre-disi .eq-sifirla { cursor: not-allowed; }
+
 /* ---------- Çalma bilgi mesajı ("3 şarkı sıraya eklendi"): üst barın hemen altında ---------- */
 .calma-bildirim {
   position: fixed; left: 50%; top: 68px; z-index: 30;
@@ -352,6 +420,23 @@ body.muzik-caliyor .sarki.caliyor .sira { animation: ekolayzir .9s steps(1) infi
 .dosya-satiri { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; background: var(--yuzey); }
 .dosya-ad { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dosya-boyut { color: var(--soluk); font-size: 13px; white-space: nowrap; }
+.dosya-rozet {
+  flex-shrink: 0; padding: 2px 7px; border-radius: 999px;
+  background: var(--yuzey-2); color: var(--soluk);
+  font-size: 11px; font-weight: 700; letter-spacing: .03em;
+}
+
+/* İndirme kalitesi ayarı (İndirmeler sayfası) */
+.indirme-kalite {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+  margin: 14px 0 4px; padding: 12px 14px; border-radius: 8px; background: var(--yuzey);
+}
+.kalite-satir { display: flex; align-items: center; gap: 10px; flex: 1 1 340px; min-width: 0; font-weight: 600; font-size: 14px; }
+.kalite-durum { font-size: 13px; color: var(--vurgu-acik); min-height: 1em; }
+.kalite-durum.hata { color: var(--hata); }
+.kalite-not { flex-basis: 100%; margin: 0; color: var(--soluk); font-size: 13px; }
+.kalite-onay { flex-basis: 100%; display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.kalite-onay.devre-disi { opacity: .45; cursor: not-allowed; }
 .dosya-indir {
   flex-shrink: 0;
   padding: 6px 12px;

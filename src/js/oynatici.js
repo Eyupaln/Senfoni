@@ -18,6 +18,9 @@ let tekrarModu = localStorage.getItem("tekrar") || "kapali"; // kapali | hepsi |
 
 // İndirilmiş yerel dosyalar YouTube oynatıcısı yerine bu <audio> ile çalınır
 const yerelSes = new Audio();
+// Web Audio (EQ vb.) asset.localhost kaynağını ancak CORS modunda okuyabilir; yoksa çıkış sessiz kalır.
+// src'den ÖNCE ayarlanmalı.
+yerelSes.crossOrigin = "anonymous";
 yerelSes.preload = "auto";
 let yerelMod = false;
 let yerelIstekNo = 0; // Üst üste tıklamalarda sadece son dosya çalsın
@@ -28,7 +31,10 @@ function calmaDurumuGoster(caliyor) {
   if ("mediaSession" in navigator) navigator.mediaSession.playbackState = caliyor ? "playing" : "paused";
 }
 
-yerelSes.addEventListener("play", () => calmaDurumuGoster(true));
+yerelSes.addEventListener("play", () => {
+  calmaDurumuGoster(true);
+  sesBaglamiCalistir(); // Ses zinciri askıdaysa çıkış sessiz kalmasın
+});
 yerelSes.addEventListener("pause", () => calmaDurumuGoster(false));
 yerelSes.addEventListener("ended", () => sarkiBitti());
 yerelSes.addEventListener("error", () => {
@@ -186,6 +192,7 @@ async function yerelCal(s) {
   bekleyenSira = null;
   if (hazir) player.pauseVideo();
   calanBilgisiniGoster(s);
+  eqPanelDurumGuncelle();
   let kaynak;
   try {
     const yol = await invoke("dosya_yolu", { ad: s.yerel });
@@ -197,8 +204,11 @@ async function yerelCal(s) {
     return;
   }
   if (no !== yerelIstekNo || !yerelMod) return; // Bu arada başka şarkıya geçildi
+  sesZinciriKur(); // İlk yerel çalmada bir kez kurulur
+  dengelemeHazirla(s.yerel);
   yerelSes.src = kaynak;
   sesUygula();
+  sesBaglamiCalistir();
   yerelSes.play().catch(() => calmaDurumuGoster(false));
 }
 
@@ -210,6 +220,9 @@ function yerelBirak() {
   yerelSes.pause();
   yerelSes.removeAttribute("src");
   yerelSes.load();
+  dengelemeAd = null;
+  sesBaglaminiDuraklat(); // YouTube çalarken ses zinciri boşuna çalışmasın
+  eqPanelDurumGuncelle();
 }
 
 const caliyorMu = () =>
@@ -736,6 +749,370 @@ el("ses-dugme").addEventListener("click", () => {
   sesUygula();
 });
 sesGoster();
+
+// ---------- Ses zinciri (Web Audio): EQ · gece modu · ses dengeleme · sınırlayıcı ----------
+// Yalnızca indirilen (yerel) dosyalar bu zincirden geçer; YouTube IFrame oynatıcısı asla bağlanmaz.
+// yerelSes → kaynak → ön kazanç → 5 bant EQ → [gece modu sıkıştırıcı] → dengeleme → sınırlayıcı → çıkış
+// Ses seviyesi çubuğu eskisi gibi yerelSes.volume ile çalışır.
+const EQ_BANTLAR = [
+  { tur: "lowshelf", frekans: 60, etiket: "60 Hz" },
+  { tur: "peaking", frekans: 230, etiket: "230 Hz" },
+  { tur: "peaking", frekans: 910, etiket: "910 Hz" },
+  { tur: "peaking", frekans: 3600, etiket: "3,6 kHz" },
+  { tur: "highshelf", frekans: 14000, etiket: "14 kHz" },
+];
+const EQ_PROFILLER = {
+  duz: { ad: "Düz / Varsayılan", bantlar: [0, 0, 0, 0, 0] },
+  bas: { ad: "Bas Güçlendirici", bantlar: [6, 3, 0, 0, 0] },
+  vokal: { ad: "Vokal Netliği", bantlar: [-2, -1, 2, 3, 1] },
+  canli: { ad: "Canlı / Parlak", bantlar: [2, 0, 0, 2, 4] },
+  gece: { ad: "Gece Modu", bantlar: [1, 0, 1, 0, -2], gece: true },
+};
+const SES_AYAR_ANAHTAR = "senfoniSes";
+const EQ_SINIR = 12;
+
+function eqDegerSinirla(x) {
+  const n = Math.round(Number(x));
+  return Number.isFinite(n) ? Math.min(EQ_SINIR, Math.max(-EQ_SINIR, n)) : 0;
+}
+
+function sesAyarVarsayilan() {
+  return { profil: "duz", bantlar: EQ_PROFILLER.duz.bantlar.slice(), dengeleme: true, gece: false };
+}
+
+function sesAyarOku() {
+  try {
+    const v = JSON.parse(localStorage.getItem(SES_AYAR_ANAHTAR) || "null");
+    if (!v || typeof v !== "object") return sesAyarVarsayilan();
+    const bantlar = EQ_BANTLAR.map((_, i) => eqDegerSinirla(Array.isArray(v.bantlar) ? v.bantlar[i] : 0));
+    let profil = v.profil === "ozel" || EQ_PROFILLER[v.profil] ? v.profil : null;
+    if (!profil) profil = bantlar.every((g) => g === 0) ? "duz" : "ozel";
+    return { profil, bantlar, dengeleme: v.dengeleme !== false, gece: v.gece === true };
+  } catch {
+    return sesAyarVarsayilan();
+  }
+}
+
+let sesAyar = sesAyarOku();
+
+function sesAyarKaydet() {
+  try {
+    localStorage.setItem(SES_AYAR_ANAHTAR, JSON.stringify(sesAyar));
+  } catch {
+    // depolama dolu: ayar bu oturumda geçerli kalır
+  }
+}
+
+let sesZinciri = null;     // { ctx, kaynak, onKazanc, filtreler[5], gece, dengeleme, sinirlayici, geceBagli }
+let sesZinciriBozuk = false; // Kurulamadıysa bir daha denenmez; dosya doğrudan çalar
+
+function sesZinciriKur() {
+  if (sesZinciri || sesZinciriBozuk) return sesZinciri;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) {
+    sesZinciriBozuk = true;
+    return null;
+  }
+  let ctx = null;
+  try {
+    ctx = new AC();
+    const onKazanc = ctx.createGain();
+    const filtreler = EQ_BANTLAR.map((b) => {
+      const f = ctx.createBiquadFilter();
+      f.type = b.tur;
+      f.frequency.value = b.frekans;
+      f.Q.value = 1; // Rafta (shelf) Q kullanılmaz; tepe (peaking) bantlarında ~1 oktav
+      f.gain.value = 0;
+      return f;
+    });
+    const gece = ctx.createDynamicsCompressor();
+    gece.threshold.value = -24;
+    gece.knee.value = 12;
+    gece.ratio.value = 3;
+    gece.attack.value = 0.01;
+    gece.release.value = 0.25;
+    const dengeleme = ctx.createGain();
+    dengeleme.gain.value = 1;
+    const sinirlayici = ctx.createDynamicsCompressor();
+    sinirlayici.threshold.value = -1;
+    sinirlayici.knee.value = 0;
+    sinirlayici.ratio.value = 20;
+    sinirlayici.attack.value = 0.003;
+    sinirlayici.release.value = 0.1;
+
+    // Diğer düğümler hazır olduktan sonra <audio>'yu bağla: bu adım başarısızsa dosya yine normal çalar
+    const kaynak = ctx.createMediaElementSource(yerelSes);
+    kaynak.connect(onKazanc);
+    let onceki = onKazanc;
+    filtreler.forEach((f) => {
+      onceki.connect(f);
+      onceki = f;
+    });
+    gece.connect(dengeleme); // Gece modu açıkken son filtre buraya bağlanır
+    dengeleme.connect(sinirlayici);
+    sinirlayici.connect(ctx.destination);
+
+    sesZinciri = { ctx, kaynak, onKazanc, filtreler, gece, dengeleme, sinirlayici, geceBagli: null };
+    eqUygula(true);
+    dengelemeUygula(true);
+  } catch (h) {
+    console.error("Ses zinciri kurulamadı:", h);
+    sesZinciriBozuk = true;
+    sesZinciri = null;
+    try { if (ctx) ctx.close(); } catch { /* yok say */ }
+  }
+  return sesZinciri;
+}
+
+function sesBaglamiCalistir() {
+  const z = sesZinciri;
+  if (z && z.ctx.state !== "running" && z.ctx.state !== "closed") z.ctx.resume().catch(() => {});
+}
+
+function sesBaglaminiDuraklat() {
+  const z = sesZinciri;
+  if (z && z.ctx.state === "running") z.ctx.suspend().catch(() => {});
+}
+
+// ani: değeri hemen koy (şarkı değişimi / kurulum); değilse tık sesi olmasın diye yumuşak geçiş
+function paramAyarla(param, deger, ani, sabit = 0.03) {
+  const t = sesZinciri.ctx.currentTime;
+  if (ani) {
+    param.cancelScheduledValues(t);
+    param.setValueAtTime(deger, t);
+  } else {
+    param.setTargetAtTime(deger, t, sabit);
+  }
+}
+
+// Gece modu sıkıştırıcısı kapalıyken zincirden tamamen çıkarılır (ratio=1 yerine yeniden bağlama)
+function geceBagla() {
+  const z = sesZinciri;
+  if (!z) return;
+  const acik = !!sesAyar.gece;
+  if (z.geceBagli === acik) return;
+  const son = z.filtreler[z.filtreler.length - 1];
+  try { son.disconnect(); } catch { /* zaten bağlı değil */ }
+  son.connect(acik ? z.gece : z.dengeleme);
+  z.geceBagli = acik;
+}
+
+function eqUygula(ani = false) {
+  const z = sesZinciri;
+  if (!z) return;
+  sesAyar.bantlar.forEach((g, i) => paramAyarla(z.filtreler[i].gain, g, ani));
+  // Otomatik ön kazanç: en yüksek pozitif bant kadar kıs, EQ taşma (clipping) yapmasın
+  const enYuksek = Math.max(0, ...sesAyar.bantlar);
+  paramAyarla(z.onKazanc.gain, Math.pow(10, -enYuksek / 20), ani);
+  geceBagla();
+}
+
+// ---------- Ses seviyesi dengeleme (-14 LUFS) ----------
+// Her dosyanın kazancı Rust'taki ses_bilgisi komutundan gelir (ilk seferde birkaç saniye sürebilir)
+const sesBilgisiOnbellek = new Map(); // dosya adı → kazanc_db
+const sesBilgisiBekleyen = new Map(); // dosya adı → Promise (aynı dosya için çift istek olmasın)
+let dengelemeAd = null;               // Şu an çalan yerel dosya
+
+function dengelemeUygula(ani = false) {
+  const z = sesZinciri;
+  if (!z) return;
+  let db = 0; // Bilinmiyorsa 1.0 (0 dB)
+  if (sesAyar.dengeleme && dengelemeAd && sesBilgisiOnbellek.has(dengelemeAd)) db = sesBilgisiOnbellek.get(dengelemeAd);
+  paramAyarla(z.dengeleme.gain, Math.pow(10, db / 20), ani, 0.25);
+}
+
+function sesBilgisiGetir(ad) {
+  if (sesBilgisiOnbellek.has(ad)) return Promise.resolve();
+  if (sesBilgisiBekleyen.has(ad)) return sesBilgisiBekleyen.get(ad);
+  const is_ = invoke("ses_bilgisi", { ad })
+    .then((b) => {
+      const db = Number(b && b.kazanc_db);
+      // Aşırı değerlere karşı sınırla; tepe taşmasını ayrıca sınırlayıcı yakalar
+      sesBilgisiOnbellek.set(ad, Number.isFinite(db) ? Math.min(12, Math.max(-24, db)) : 0);
+    })
+    .catch((h) => {
+      // Ölçülemedi ya da eski sürümde komut yok: 0 dB kabul et (önbelleğe alma, sonra tekrar denenebilir)
+      console.warn("Ses bilgisi alınamadı:", hataMetni(h));
+    })
+    .finally(() => {
+      sesBilgisiBekleyen.delete(ad);
+      if (ad === dengelemeAd) dengelemeUygula(false);
+    });
+  sesBilgisiBekleyen.set(ad, is_);
+  return is_;
+}
+
+function dengelemeHazirla(ad) {
+  dengelemeAd = ad || null;
+  dengelemeUygula(true); // Önbellekte varsa hemen doğru kazançla başla; yoksa 1.0
+  if (dengelemeAd && sesAyar.dengeleme && sesZinciri) sesBilgisiGetir(dengelemeAd);
+}
+
+// ---------- Ekolayzır penceresi ----------
+const eqDugme = el("eq-dugme");
+let eqPanel = null;
+
+function dbYaz(g) {
+  if (g > 0) return `+${g} dB`;
+  if (g < 0) return `−${Math.abs(g)} dB`;
+  return "0 dB";
+}
+
+function eqPanelKur() {
+  const p = document.createElement("div");
+  p.id = "eq-panel";
+  p.className = "eq-panel";
+  p.hidden = true;
+  p.setAttribute("role", "dialog");
+  p.setAttribute("aria-label", "Ekolayzır");
+  // Şablonda yalnızca sabit metinler var (kullanıcı verisi yok)
+  const profiller = Object.entries(EQ_PROFILLER)
+    .map(([k, v]) => `<option value="${k}">${esc(v.ad)}</option>`).join("");
+  const bantlar = EQ_BANTLAR.map((b, i) => `
+      <div class="eq-bant">
+        <span class="eq-frekans">${esc(b.etiket)}</span>
+        <input type="range" min="${-EQ_SINIR}" max="${EQ_SINIR}" step="1" value="0" data-eq-bant="${i}" aria-label="${esc(b.etiket)}">
+        <output class="eq-deger" data-eq-deger="${i}">0 dB</output>
+      </div>`).join("");
+  p.innerHTML = `
+    <div class="eq-ust">
+      <h3>Ekolayzır</h3>
+      <button type="button" class="eq-kapat" data-eq-kapat title="Kapat" aria-label="Kapat">✕</button>
+    </div>
+    <p class="eq-not" data-eq-not hidden>EQ yalnızca indirilen şarkılarda çalışır</p>
+    <label class="eq-profil">
+      <span>Profil</span>
+      <select data-eq-profil>${profiller}<option value="ozel" disabled>Özel</option></select>
+    </label>
+    <div class="eq-bantlar">${bantlar}</div>
+    <label class="eq-anahtar"><input type="checkbox" data-eq-dengeleme> Ses seviyesi dengeleme (-14 LUFS)</label>
+    <label class="eq-anahtar"><input type="checkbox" data-eq-gece> Gece modu (sıkıştırma)</label>
+    <div class="eq-alt">
+      <button type="button" class="eq-sifirla" data-eq-sifirla>Sıfırla</button>
+    </div>`;
+  document.body.appendChild(p);
+
+  p.addEventListener("input", (e) => {
+    const t = e.target;
+    if (!t.matches("[data-eq-bant]")) return;
+    const i = Number(t.dataset.eqBant);
+    sesAyar.bantlar[i] = eqDegerSinirla(t.value);
+    sesAyar.profil = "ozel"; // Elle ayar: profil "Özel" olur
+    sesAyarDegisti();
+  });
+  p.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.matches("[data-eq-profil]")) {
+      const pr = EQ_PROFILLER[t.value];
+      if (!pr) return;
+      sesAyar.profil = t.value;
+      sesAyar.bantlar = pr.bantlar.slice();
+      if (pr.gece) sesAyar.gece = true;
+      sesAyarDegisti();
+    } else if (t.matches("[data-eq-dengeleme]")) {
+      sesAyar.dengeleme = t.checked;
+      sesAyarDegisti();
+      if (sesAyar.dengeleme && dengelemeAd && sesZinciri) sesBilgisiGetir(dengelemeAd);
+    } else if (t.matches("[data-eq-gece]")) {
+      sesAyar.gece = t.checked;
+      sesAyarDegisti();
+    }
+  });
+  p.addEventListener("click", (e) => {
+    if (e.target.closest("[data-eq-kapat]")) {
+      eqPanelKapat(true);
+    } else if (e.target.closest("[data-eq-sifirla]")) {
+      sesAyar = sesAyarVarsayilan();
+      sesAyarDegisti();
+      if (dengelemeAd && sesZinciri) sesBilgisiGetir(dengelemeAd);
+    }
+  });
+  eqPanel = p;
+}
+
+function sesAyarDegisti() {
+  sesAyarKaydet();
+  eqUygula();
+  dengelemeUygula();
+  eqPanelCiz();
+}
+
+function eqPanelCiz() {
+  eqDugme?.classList.toggle("aktif", sesAyar.bantlar.some((g) => g !== 0) || sesAyar.gece);
+  if (!eqPanel) return;
+  const secim = eqPanel.querySelector("[data-eq-profil]");
+  secim.value = sesAyar.profil;
+  sesAyar.bantlar.forEach((g, i) => {
+    const kaydirac = eqPanel.querySelector(`[data-eq-bant="${i}"]`);
+    if (Number(kaydirac.value) !== g) kaydirac.value = g;
+    // Sıfırdan değere doğru dolu görünüm (CSS --sol / --sag)
+    const sifir = 50;
+    const konum = ((g + EQ_SINIR) / (2 * EQ_SINIR)) * 100;
+    kaydirac.style.setProperty("--sol", `${Math.min(sifir, konum)}%`);
+    kaydirac.style.setProperty("--sag", `${Math.max(sifir, konum)}%`);
+    eqPanel.querySelector(`[data-eq-deger="${i}"]`).textContent = dbYaz(g);
+  });
+  eqPanel.querySelector("[data-eq-dengeleme]").checked = sesAyar.dengeleme;
+  eqPanel.querySelector("[data-eq-gece]").checked = sesAyar.gece;
+}
+
+// YouTube çalarken (ya da yerel dosya yokken) kontroller kapalı; ayarlar saklı kalır
+function eqPanelDurumGuncelle() {
+  if (!eqPanel) return;
+  const etkin = yerelMod && !sesZinciriBozuk;
+  eqPanel.classList.toggle("devre-disi", !etkin);
+  const not = eqPanel.querySelector("[data-eq-not]");
+  not.hidden = etkin;
+  not.textContent = yerelMod && sesZinciriBozuk
+    ? "Ses işleme bu sistemde başlatılamadı."
+    : "EQ yalnızca indirilen şarkılarda çalışır";
+  eqPanel.querySelectorAll("input, select, [data-eq-sifirla]").forEach((k) => { k.disabled = !etkin; });
+}
+
+function eqPanelKonumla() {
+  if (!eqPanel || eqPanel.hidden || !eqDugme) return;
+  const d = eqDugme.getBoundingClientRect();
+  const bar = oynaticiKutu.getBoundingClientRect();
+  const genislik = eqPanel.offsetWidth;
+  // Düğmenin sağ kenarına hizala, ekrandan taşmasın; barın hemen üstünde dursun
+  const sol = Math.max(8, Math.min(innerWidth - genislik - 8, d.right - genislik));
+  eqPanel.style.left = `${sol}px`;
+  eqPanel.style.bottom = `${Math.max(8, innerHeight - bar.top + 8)}px`;
+}
+
+function eqPanelAc() {
+  if (!eqPanel) eqPanelKur();
+  eqPanelCiz();
+  eqPanelDurumGuncelle();
+  eqPanel.hidden = false;
+  eqPanelKonumla();
+  eqDugme.setAttribute("aria-expanded", "true");
+}
+
+function eqPanelKapat(odakla = false) {
+  if (!eqPanel || eqPanel.hidden) return;
+  eqPanel.hidden = true;
+  eqDugme.setAttribute("aria-expanded", "false");
+  if (odakla) eqDugme.focus();
+}
+
+if (eqDugme) {
+  eqDugme.addEventListener("click", () => {
+    if (eqPanel && !eqPanel.hidden) eqPanelKapat();
+    else eqPanelAc();
+  });
+  // Dışarı tıklanınca kapan
+  document.addEventListener("pointerdown", (e) => {
+    if (!eqPanel || eqPanel.hidden) return;
+    if (eqPanel.contains(e.target) || eqDugme.contains(e.target)) return;
+    eqPanelKapat();
+  }, true);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && eqPanel && !eqPanel.hidden) eqPanelKapat(true);
+  });
+  window.addEventListener("resize", eqPanelKonumla);
+  eqPanelCiz(); // Düğmenin "aktif" görünümü
+}
 
 // ---------- İlerleme çubuğu ----------
 function sureYaz(sn) {

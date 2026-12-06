@@ -382,10 +382,89 @@ async function indirmeIslem(komut, id = null) {
 function dosyaSatiri(dosya) {
   const satir = eleman("div", "dosya-satiri");
   satir.title = "Çal";
+  // .dosya-ad'ın title'ı tam dosya adıdır; oynatici.js çalınacak dosyayı buradan okur
   const ad = eleman("div", "dosya-ad", dosya.ad);
   ad.title = dosya.ad;
-  satir.append(ad, eleman("span", "dosya-boyut", boyutMetni(dosya.boyut)));
+  satir.append(ad);
+  const uzanti = (String(dosya.ad).match(/\.([a-z0-9]{1,5})$/i) || [])[1];
+  if (uzanti) satir.append(eleman("span", "dosya-rozet", uzanti.toUpperCase()));
+  satir.append(eleman("span", "dosya-boyut", boyutMetni(dosya.boyut)));
   return satir;
+}
+
+// ---------- İndirme kalitesi ayarı (İndirmeler sayfası) ----------
+const KALITE_FORMATLARI = ["orijinal", "mp3_192", "mp3_320"];
+let kaliteAyar = null;         // Son kaydedilmiş { format, loudnorm }
+let kaliteDurumZamani = null;
+
+function kaliteDurumYaz(kap, metin, hata = false) {
+  const d = kap.querySelector("[data-kalite-durum]");
+  if (!d) return;
+  d.textContent = metin;
+  d.classList.toggle("hata", hata);
+  clearTimeout(kaliteDurumZamani);
+  if (metin && !hata) kaliteDurumZamani = setTimeout(() => { d.textContent = ""; }, 1800);
+}
+
+function kaliteCiz(kap, ayar) {
+  const secim = kap.querySelector("[data-kalite-format]");
+  const onay = kap.querySelector("[data-kalite-loudnorm]");
+  const format = KALITE_FORMATLARI.includes(ayar && ayar.format) ? ayar.format : "orijinal";
+  const mp3 = format !== "orijinal";
+  secim.value = format;
+  onay.checked = Boolean(ayar && ayar.loudnorm);
+  onay.disabled = !mp3; // Dengeleme yalnızca MP3'e dönüştürürken uygulanır
+  kap.querySelector("[data-kalite-onay]")?.classList.toggle("devre-disi", !mp3);
+  const not = kap.querySelector("[data-kalite-not]");
+  if (not) not.hidden = !mp3;
+}
+
+async function kaliteKontrolHazirla() {
+  const kap = document.querySelector("[data-indirme-kalite]");
+  if (!kap || kap.dataset.hazir) return;
+  kap.dataset.hazir = "1";
+  try {
+    const ayar = await invoke("indirme_ayarlari");
+    if (!kap.isConnected) return;
+    kaliteAyar = {
+      format: KALITE_FORMATLARI.includes(ayar && ayar.format) ? ayar.format : "orijinal",
+      loudnorm: Boolean(ayar && ayar.loudnorm),
+    };
+    kaliteCiz(kap, kaliteAyar);
+    kap.hidden = false;
+  } catch (hata) {
+    // Eski sürümde komut yok ya da okunamadı: ayar gizli kalır, sayfa bozulmaz
+    console.warn("İndirme ayarları okunamadı:", hataMetni(hata));
+  }
+}
+
+async function kaliteKaydet(kap) {
+  const secim = kap.querySelector("[data-kalite-format]");
+  const onay = kap.querySelector("[data-kalite-loudnorm]");
+  const yeni = {
+    format: KALITE_FORMATLARI.includes(secim.value) ? secim.value : "orijinal",
+    loudnorm: onay.checked,
+  };
+  kaliteCiz(kap, yeni);
+  secim.disabled = true;
+  onay.disabled = true;
+  try {
+    const sonuc = await invoke("indirme_ayarlari_kaydet", yeni);
+    kaliteAyar = {
+      format: KALITE_FORMATLARI.includes(sonuc && sonuc.format) ? sonuc.format : yeni.format,
+      loudnorm: sonuc && typeof sonuc.loudnorm === "boolean" ? sonuc.loudnorm : yeni.loudnorm,
+    };
+    if (!kap.isConnected) return;
+    secim.disabled = false;
+    kaliteCiz(kap, kaliteAyar);
+    kaliteDurumYaz(kap, "Kaydedildi");
+  } catch (hata) {
+    if (!kap.isConnected) return;
+    secim.disabled = false;
+    if (kaliteAyar) kaliteCiz(kap, kaliteAyar); // Kaydedilemedi: eski ayara dön
+    else onay.disabled = secim.value === "orijinal";
+    kaliteDurumYaz(kap, `Kaydedilemedi: ${hataMetni(hata)}`, true);
+  }
 }
 
 async function dosyalariCiz(zorla = false) {
@@ -558,6 +637,9 @@ document.addEventListener("change", (e) => {
     aracDurumGuncelle(bolumBul(e.target));
   } else if (e.target.matches("[data-hepsini-sec]")) {
     hepsiniSecDegistir(e.target);
+  } else if (e.target.matches("[data-kalite-format], [data-kalite-loudnorm]")) {
+    const kap = e.target.closest("[data-indirme-kalite]");
+    if (kap) kaliteKaydet(kap);
   }
 });
 
@@ -567,6 +649,7 @@ function sayfaHazir() {
   document.querySelectorAll("main .sarki-bolum").forEach(aracDurumGuncelle);
   butonlariGuncelle();
   yenile();
+  kaliteKontrolHazirla();
 }
 
 window.addEventListener("sayfa-yuklendi", sayfaHazir);

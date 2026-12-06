@@ -366,7 +366,7 @@ ${listeler.length <= 1 ? `<p class="bos">Bu hesapta henüz kendi oluşturduğun 
     const o = await ortamAl();
     const uyarilar = [];
     if (o.yt_dlp_var === false) uyarilar.push("yt-dlp bulunamadı; indirmeler çalışmayacak.");
-    if (o.ffmpeg_var === false) uyarilar.push("ffmpeg bulunamadı; MP3'e dönüştürme yapılamayabilir.");
+    if (o.ffmpeg_var === false) uyarilar.push("ffmpeg bulunamadı; MP3'e dönüştürme ve ses dengeleme yapılamayabilir.");
     return {
       baslik: "İndirmeler",
       hata: uyarilar.length ? uyarilar.join(" ") : null,
@@ -387,6 +387,22 @@ ${listeler.length <= 1 ? `<p class="bos">Bu hesapta henüz kendi oluşturduğun 
     <code data-klasor-yolu>${esc(o.indirme_klasoru || "")}</code> klasörüne kaydedilir; ayrıca bir şey yapmana gerek yok.
     Aşağıdaki bir dosyaya tıklarsan uygulamada çalar.
   </p>
+
+  <div class="indirme-kalite" data-indirme-kalite hidden>
+    <label class="kalite-satir">
+      <span>İndirme kalitesi</span>
+      <select data-kalite-format>
+        <option value="orijinal">Orijinal (Opus/M4A, kayıpsız, önerilen)</option>
+        <option value="mp3_192">MP3 192 kbps</option>
+        <option value="mp3_320">MP3 320 kbps</option>
+      </select>
+    </label>
+    <span class="kalite-durum" data-kalite-durum role="status"></span>
+    <p class="kalite-not" data-kalite-not hidden>MP3, kaynaktan daha kaliteli olamaz; yalnızca uyumluluk içindir.</p>
+    <label class="kalite-onay" data-kalite-onay>
+      <input type="checkbox" data-kalite-loudnorm> Ses seviyesini dengele (EBU R128, -14 LUFS)
+    </label>
+  </div>
 
   <h2>Kuyruk</h2>
   <div id="indirme-listesi" class="indirme-listesi">

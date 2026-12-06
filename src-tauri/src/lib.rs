@@ -1,6 +1,7 @@
 mod ayarlar;
 mod indirici;
 mod oauth;
+mod ses;
 mod youtube;
 
 use serde::Serialize;
@@ -66,6 +67,10 @@ pub fn run() {
             indirici::indirmeler_ac,
             indirici::indirmeler_temizle,
             indirici::dosya_yolu,
+            // Ses kalitesi
+            ses::indirme_ayarlari,
+            ses::indirme_ayarlari_kaydet,
+            ses::ses_bilgisi,
         ])
         .run(tauri::generate_context!())
         .expect("Senfoni başlatılamadı");

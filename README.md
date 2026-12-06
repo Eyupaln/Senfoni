@@ -22,7 +22,9 @@ URI'si olarak eklenmelidir; "Desktop app" türünde gerekmez.
 - `src-tauri\src\ayarlar.rs` — .env, klasörler, HTTP istemcisi, sidecar yolları
 - `src-tauri\src\youtube.rs` — YouTube Data API v3 (arama, playlist, LL, paralel ayrıntı, önbellek)
 - `src-tauri\src\oauth.rs` — Google OAuth 2.0 (PKCE, loopback, otomatik yenileme)
-- `src-tauri\src\indirici.rs` — yt-dlp + ffmpeg indirme kuyruğu (MP3 192 kbps, duraklat/devam/iptal)
+- `src-tauri\src\indirici.rs` — yt-dlp + ffmpeg indirme kuyruğu (duraklat/devam/iptal)
+- `src-tauri\src\ses.rs` — indirme kalitesi (Orijinal Opus/M4A, MP3 192/320, isteğe bağlı -14 LUFS
+  seviyeleme) ve ses yüksekliği ölçümü; oynatıcıdaki EQ / Gece modu / dengeleme zinciri bunu kullanır
 - `src-tauri\binaries\` — `yt-dlp-x86_64-pc-windows-msvc.exe`, `ffmpeg-x86_64-pc-windows-msvc.exe` (git'e girmez;
   derlemeden önce `winget install yt-dlp.yt-dlp` ve `winget install Gyan.FFmpeg` ile kurup bu adlarla buraya kopyalayın)
 

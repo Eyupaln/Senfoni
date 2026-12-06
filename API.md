@@ -43,6 +43,28 @@ Tüm komutlar `rename_all = "snake_case"`: argüman adları JS'de de **snake_cas
 | `indirmeler_temizle` | — | `null` (biten/hatalı işleri listeden kaldırır) |
 | `dosya_yolu` | `{ad}` | tam dosya yolu; `window.__TAURI__.core.convertFileSrc(yol)` ile `<audio>`'ya verilir |
 
+## Ses kalitesi (`src-tauri/src/ses.rs`)
+Ayarlar `%APPDATA%\Senfoni\ayarlar.json`, ölçümler `%APPDATA%\Senfoni\ses_seviyeleri.json` içinde (dosya adına göre).
+
+| Komut | Argümanlar | Dönüş |
+|---|---|---|
+| `indirme_ayarlari` | — | `{format, loudnorm}`; `format ∈ "orijinal" \| "mp3_192" \| "mp3_320"` (varsayılan `orijinal`, `loudnorm: false`) |
+| `indirme_ayarlari_kaydet` | `{format, loudnorm}` | kaydedilen ayarlar (sonraki indirmelerde geçerli) |
+| `ses_bilgisi` | `{ad}` | `{lufs, tepe, kazanc_db}`; ölçülmemişse ffmpeg ebur128 ile ölçer ve önbelleğe alır |
+
+- **orijinal**: YouTube'un en iyi ses akışı yeniden kodlanmadan `.opus`/`.m4a` olarak; etiketler ve kapak gömülü.
+- **mp3_192 / mp3_320**: uyumluluk için; kaynaktan daha kaliteli olamaz.
+- **loudnorm** (yalnızca MP3): kaynak `… [id].kaynak.<ext>` olarak iner, ffmpeg iki geçişli EBU R128
+  (`I=-14:TP=-1.5:LRA=11`, `linear=true`) ile MP3'e kodlar. Bu sırada işin `hiz` alanı "normalleştiriliyor",
+  ardından her indirmede "ses seviyesi ölçülüyor" olur (yüzde 99).
+- `kazanc_db` = -14 − LUFS; yükseltme tepeyi -1 dBTP'nin üstüne çıkarmayacak şekilde sınırlı.
+
+## Oynatıcı ses zinciri (arayüz, yalnızca indirilen dosyalar)
+`<audio crossOrigin="anonymous">` → ön kazanç (pozitif EQ bantlarının en büyüğü kadar kısma) → 5 bant EQ
+(60 lowshelf, 230, 910, 3600 peaking, 14000 highshelf) → Gece modu sıkıştırıcı (isteğe bağlı, -24/12/3/0.01/0.25)
+→ dengeleme kazancı (`ses_bilgisi.kazanc_db`) → limiter (-1 dB, 20:1) → çıkış. YouTube çalarken EQ devre dışıdır.
+
 ## Yerel depolama (arayüz, localStorage)
+- `senfoniSes` — EQ: `{profil, bantlar[5], dengeleme, gece}`.
 - `senfoni_kutuphane` — Kütüphanem (beğenilenler + kayıtlı playlistler), Flask sürümüyle aynı biçim.
 - Son dinlenenler — son 50 şarkı (oynatici.js'deki `GECMIS_ANAHTAR`).
