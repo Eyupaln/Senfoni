@@ -31,6 +31,26 @@ fn ortam_bilgisi() -> OrtamBilgisi {
     }
 }
 
+/// Açılış penceresini kapatıp gizli hazırlanan ana pencereyi gösterir. Birden çok kez
+/// çağrılması (video bitişi + yedek zamanlayıcılar) zararsızdır.
+#[tauri::command(rename_all = "snake_case")]
+fn close_splashscreen(app: tauri::AppHandle) {
+    acilisi_bitir(&app);
+}
+
+fn acilisi_bitir(app: &tauri::AppHandle) {
+    if let Some(ana) = app.get_webview_window("main") {
+        if !ana.is_visible().unwrap_or(false) {
+            let _ = ana.show();
+            let _ = ana.unminimize();
+            let _ = ana.set_focus();
+        }
+    }
+    if let Some(acilis) = app.get_webview_window("splashscreen") {
+        let _ = acilis.close();
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -42,10 +62,18 @@ pub fn run() {
             let klasor = ayarlar::indirme_klasoru();
             let _ = std::fs::create_dir_all(&klasor);
             let _ = app.asset_protocol_scope().allow_directory(&klasor, true);
+            // Açılış sayfası hiç yüklenemezse bile ana pencere gizli kalmasın
+            let tutamac = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_secs(8)).await;
+                let t = tutamac.clone();
+                let _ = tutamac.run_on_main_thread(move || acilisi_bitir(&t));
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             ortam_bilgisi,
+            close_splashscreen,
             // YouTube Data API
             youtube::ara,
             youtube::playlist_getir,

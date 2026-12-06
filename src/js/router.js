@@ -133,8 +133,12 @@ function sarkiListesiHTML(sarkilar) {
         : "";
       hesap.innerHTML = `
 <div class="profil">
-  <button type="button" class="profil-dugme profil-avatar" id="profil-dugme" aria-haspopup="menu" aria-expanded="false"
-    aria-controls="profil-menu" aria-label="${esc(etiket)}" title="${esc(etiket)}">${avatarIcHTML()}</button>
+  <button type="button" class="profil-dugme" id="profil-dugme" aria-haspopup="menu" aria-expanded="false"
+    aria-controls="profil-menu" aria-label="${esc(etiket)}" title="${esc(etiket)}">
+    <span class="profil-avatar">${avatarIcHTML()}</span>
+    <span class="profil-dugme-ad">${esc(girisli ? (ad.trim().split(/\s+/)[0] || "Hesabım") : "Hesap")}</span>
+    <svg class="profil-ok" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+  </button>
   <div class="profil-menu" id="profil-menu" role="menu" aria-labelledby="profil-dugme">
     ${ust}
     ${oge("/son-dinlenenler", IKON.gecmis, "Son Dinlenenler")}

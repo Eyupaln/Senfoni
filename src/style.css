@@ -104,10 +104,26 @@ main { max-width: 980px; margin: 0 auto; padding: 20px 16px 110px; }
 .profil-avatar svg { width: 20px; height: 20px; }
 .profil-avatar.kucuk { width: 32px; height: 32px; font-size: 14px; }
 .profil-avatar.kucuk svg { width: 17px; height: 17px; }
-.profil-dugme { transition: box-shadow .15s, transform .15s; outline: none; }
+/* Avatar + ad + ▾ : menü olduğu belli olsun */
+.profil-dugme {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 3px 10px 3px 3px; max-width: 220px;
+  border: 1px solid var(--cizgi); border-radius: 999px;
+  background: var(--yuzey); color: var(--yazi);
+  font: 500 14px var(--yazi-tipi); cursor: pointer;
+  transition: box-shadow .15s, border-color .15s, background .15s; outline: none;
+}
+.profil-dugme .profil-avatar { width: 34px; height: 34px; }
+.profil-dugme-ad { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.profil-ok { width: 16px; height: 16px; flex: none; color: var(--soluk); transition: transform .15s; }
+.profil-dugme[aria-expanded="true"] .profil-ok { transform: rotate(180deg); }
 .profil-dugme:hover,
 .profil-dugme:focus-visible,
-.profil-dugme[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--arka), 0 0 0 4px var(--vurgu-acik), 0 0 14px rgba(101, 70, 232, .45); }
+.profil-dugme[aria-expanded="true"] { border-color: var(--vurgu); background: var(--yuzey-2); box-shadow: 0 0 0 3px rgba(101, 70, 232, .25), 0 0 14px rgba(101, 70, 232, .35); }
+@media (max-width: 700px) {
+  .profil-dugme-ad { display: none; }
+  .profil-dugme { gap: 4px; padding-right: 6px; }
+}
 
 .profil-menu {
   position: absolute; right: 0; top: calc(100% + 8px); z-index: 20;

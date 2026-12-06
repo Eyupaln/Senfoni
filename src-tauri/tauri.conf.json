@@ -10,6 +10,22 @@
     "withGlobalTauri": true,
     "windows": [
       {
+        "label": "splashscreen",
+        "title": "Senfoni",
+        "url": "acilis.html",
+        "width": 420,
+        "height": 420,
+        "center": true,
+        "decorations": false,
+        "resizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "backgroundColor": "#0B0A10"
+      },
+      {
+        "label": "main",
+        "visible": false,
         "title": "Senfoni",
         "width": 1280,
         "height": 820,
