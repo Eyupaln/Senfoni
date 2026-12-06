@@ -6,6 +6,7 @@ Aynı Wi-Fi'deki telefondan, terminalde yazan adresi açın.
 
 import os
 import secrets
+import shutil
 import socket
 import sys
 from datetime import timedelta
@@ -39,8 +40,9 @@ def _veri_klasoru():
         if (aday / ".env").exists():
             return aday
 
-    # Hiçbiri yoksa yazma izni olan ilk yerde oluştur
-    for aday in (yan, appdata):
+    # Hiçbiri yoksa ayarları AppData'da tut: exe tek dosya olarak taşınabilir,
+    # masaüstünde .env gibi dosyalar bırakmaz.
+    for aday in (appdata, yan):
         try:
             aday.mkdir(parents=True, exist_ok=True)
             deneme = aday / ".yazma-testi"
@@ -65,13 +67,27 @@ GOOGLE_CLIENT_SECRET=
 FLASK_SECRET_KEY=
 """
 
-if getattr(sys, "frozen", False) and not ENV_DOSYASI.exists():
-    try:
-        ENV_DOSYASI.write_text(_ENV_ORNEK, encoding="utf-8")
-    except OSError:
-        pass
+if getattr(sys, "frozen", False):
+    gomulu = KOK / ".env"
+    if not ENV_DOSYASI.exists():
+        try:
+            # Tek dosya exe'nin içine gömülü .env varsa onu kullan (anahtarlar hazır gelsin)
+            if gomulu.exists():
+                shutil.copyfile(gomulu, ENV_DOSYASI)
+            else:
+                ENV_DOSYASI.write_text(_ENV_ORNEK, encoding="utf-8")
+        except OSError:
+            pass
+    load_dotenv(ENV_DOSYASI)
+    # Daha önce boş .env oluşmuşsa gömülü .env içindeki dolu anahtarları yedek olarak yükle
+    if gomulu.exists() and not os.getenv("YOUTUBE_API_KEY"):
+        from dotenv import dotenv_values
 
-load_dotenv(ENV_DOSYASI)
+        for anahtar, deger in dotenv_values(gomulu).items():
+            if deger and not os.getenv(anahtar):
+                os.environ[anahtar] = deger
+else:
+    load_dotenv(ENV_DOSYASI)
 
 
 def gizli_anahtar():
@@ -148,13 +164,31 @@ def playlist():
 def ara():
     sorgu = request.args.get("q", "").strip()
     sadece_cc = request.args.get("cc") == "1"
+    sayfa = request.args.get("sayfa", "").strip() or None
     if not sorgu:
         return render_template("ara.html", sorgu="", sarkilar=[], sadece_cc=sadece_cc)
     try:
-        sarkilar = youtube.ara(sorgu, sadece_cc)
+        sonuc = youtube.ara(sorgu, sadece_cc, sayfa)
     except youtube.YouTubeHatasi as hata:
         return render_template("ara.html", sorgu=sorgu, sarkilar=[], sadece_cc=sadece_cc, hata=str(hata)), 502
-    return render_template("ara.html", sorgu=sorgu, sarkilar=sarkilar, sadece_cc=sadece_cc)
+    return render_template(
+        "ara.html",
+        sorgu=sorgu,
+        sarkilar=sonuc["sarkilar"],
+        sadece_cc=sadece_cc,
+        sonraki_sayfa=sonuc["sonraki_sayfa"],
+        onceki_sayfa=sonuc["onceki_sayfa"],
+    )
+
+
+@app.route("/begenilenler")
+def begenilenler():
+    return render_template("begenilenler.html")
+
+
+@app.route("/son-dinlenenler")
+def son_dinlenenler():
+    return render_template("son_dinlenenler.html")
 
 
 @app.route("/indir", methods=["POST"])
@@ -194,7 +228,11 @@ def indir_toplu():
 @app.route("/indirme-durum")
 def indirme_durum():
     """Sayfa buradan kuyruğun anlık durumunu okur."""
-    return jsonify({"isler": indirici.isler(), "indirilen": indirici.indirilen_idler()})
+    return jsonify({
+        "isler": indirici.isler(),
+        "indirilen": indirici.indirilen_idler(),
+        "kuyruk_durdu": indirici.kuyruk_durdu(),
+    })
 
 
 @app.route("/indirmeler")
@@ -216,6 +254,20 @@ def indirmeler_dosya(ad):
         abort(404)
 
 
+YEREL_SES_UZANTILARI = {".mp3", ".m4a", ".aac", ".opus", ".ogg", ".webm", ".wav", ".flac"}
+
+
+@app.route("/yerel-medya/<path:ad>")
+def yerel_medya(ad):
+    """Klasördeki ses dosyasını oynatıcıda çalınacak şekilde (indirme olarak değil) sunar."""
+    if Path(ad).suffix.lower() not in YEREL_SES_UZANTILARI:
+        abort(404)
+    try:
+        return send_from_directory(str(indirici.KLASOR), ad, conditional=True)
+    except FileNotFoundError:
+        abort(404)
+
+
 @app.route("/indirmeler/ac", methods=["POST"])
 def indirmeler_ac():
     try:
@@ -229,6 +281,42 @@ def indirmeler_ac():
 def indirmeler_temizle():
     indirici.temizle()
     return jsonify({"tamam": True})
+
+
+@app.route("/indir/duraklat", methods=["POST"])
+def indir_duraklat():
+    veri = request.get_json(silent=True) or {}
+    video_id = (veri.get("id") or "").strip() or None
+    degisen = indirici.duraklat(video_id)
+    return jsonify({"tamam": True, "degisen": degisen})
+
+
+@app.route("/indir/devam", methods=["POST"])
+def indir_devam():
+    veri = request.get_json(silent=True) or {}
+    video_id = (veri.get("id") or "").strip() or None
+    degisen = indirici.devam_et(video_id)
+    return jsonify({"tamam": True, "degisen": degisen})
+
+
+@app.route("/indir/kuyruk/duraklat", methods=["POST"])
+def indir_kuyruk_duraklat():
+    indirici.kuyruk_duraklat()
+    return jsonify({"tamam": True, "kuyruk_durdu": True})
+
+
+@app.route("/indir/kuyruk/devam", methods=["POST"])
+def indir_kuyruk_devam():
+    indirici.kuyruk_devam()
+    return jsonify({"tamam": True, "kuyruk_durdu": False})
+
+
+@app.route("/indir/iptal", methods=["POST"])
+def indir_iptal():
+    veri = request.get_json(silent=True) or {}
+    video_id = (veri.get("id") or "").strip() or None
+    degisen = indirici.iptal(video_id)
+    return jsonify({"tamam": True, "degisen": degisen})
 
 
 def yerel_ip():

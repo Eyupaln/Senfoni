@@ -15,4 +15,16 @@
 <p class="bos">Sonuç bulunamadı.</p>
 {% endif %}
 {{ sarki_listesi(sarkilar) }}
+{% if onceki_sayfa or sonraki_sayfa %}
+<nav class="sayfalama" aria-label="Arama sayfaları">
+  {% if onceki_sayfa %}
+  <a class="arac-buton" href="/ara?q={{ sorgu|urlencode }}{% if sadece_cc %}&cc=1{% endif %}&sayfa={{ onceki_sayfa|urlencode }}">← Önceki 50</a>
+  {% else %}
+  <span></span>
+  {% endif %}
+  {% if sonraki_sayfa %}
+  <a class="arac-buton birincil" href="/ara?q={{ sorgu|urlencode }}{% if sadece_cc %}&cc=1{% endif %}&sayfa={{ sonraki_sayfa|urlencode }}">Sonraki 50 →</a>
+  {% endif %}
+</nav>
+{% endif %}
 {% endblock %}

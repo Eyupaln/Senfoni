@@ -10,6 +10,9 @@
     <div class="alt-bilgi">{{ bilgi.kanal }} · {{ sarkilar|length }} şarkı</div>
     <div class="playlist-butonlar">
       <button class="tumunu-cal" data-tumunu-cal>Tümünü çal</button>
+      <button type="button" class="kutuphane-ekle" data-kutuphane-ekle
+        data-id="{{ bilgi.id }}" data-ad="{{ bilgi.baslik }}" data-kanal="{{ bilgi.kanal }}"
+        data-kapak="{{ bilgi.kapak }}" data-adet="{{ sarkilar|length }}">Kütüphaneye ekle</button>
       <button class="tumunu-indir" data-tumunu-indir>⬇ Tümünü indir</button>
     </div>
   </div>

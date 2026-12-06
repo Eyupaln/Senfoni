@@ -15,6 +15,25 @@ let orjinalKuyruk = [];  // Karıştırma kapatılınca geri dönülecek düz s�
 let karistirAcik = localStorage.getItem("karistir") === "1";
 let tekrarModu = localStorage.getItem("tekrar") || "kapali"; // kapali | hepsi | tek
 
+// İndirilmiş yerel dosyalar YouTube oynatıcısı yerine bu <audio> ile çalınır
+const yerelSes = new Audio();
+yerelSes.preload = "auto";
+let yerelMod = false;
+
+function calmaDurumuGoster(caliyor) {
+  oynatBtn.classList.toggle("caliyor", caliyor); // İkon CSS'ten: oynat.svg / duraklat.svg
+  document.body.classList.toggle("muzik-caliyor", caliyor); // Ekolayzır animasyonu
+  if ("mediaSession" in navigator) navigator.mediaSession.playbackState = caliyor ? "playing" : "paused";
+}
+
+yerelSes.addEventListener("play", () => calmaDurumuGoster(true));
+yerelSes.addEventListener("pause", () => calmaDurumuGoster(false));
+yerelSes.addEventListener("ended", () => sarkiBitti());
+yerelSes.addEventListener("error", () => {
+  if (!yerelMod || !yerelSes.getAttribute("src")) return;
+  calmaBildir("Dosya çalınamadı: klasörde bulunamadı ya da bozuk.");
+});
+
 // ---------- YouTube oynatıcısını yükle ----------
 const yt = document.createElement("script");
 yt.src = "https://www.youtube.com/iframe_api";
@@ -32,12 +51,11 @@ window.onYouTubeIframeAPIReady = () => {
         if (bekleyenSira !== null) cal(bekleyenSira);
       },
       onStateChange: (e) => {
+        if (yerelMod) return; // Yerel dosya çalarken YouTube'un durum olayları arayüzü değiştirmesin
         if (e.data === YT.PlayerState.ENDED) sarkiBitti();
         const caliyor = e.data === YT.PlayerState.PLAYING;
         if (caliyor) dogrudanTiklandi = false;
-        oynatBtn.classList.toggle("caliyor", caliyor); // İkon CSS'ten: oynat.svg / duraklat.svg
-        document.body.classList.toggle("muzik-caliyor", caliyor); // Ekolayzır animasyonu
-        if ("mediaSession" in navigator) navigator.mediaSession.playbackState = caliyor ? "playing" : "paused";
+        calmaDurumuGoster(caliyor);
       },
       onError: oynatmaHatasi,
     },
@@ -52,6 +70,7 @@ const calinamazlar = new Set(JSON.parse(localStorage.getItem("calinamaz") || "[]
 let dogrudanTiklandi = false; // Kullanıcı bu şarkıya kendisi mi tıkladı?
 
 function calinamazMi(s) {
+  if (s.yerel) return false; // Diskteki dosya her zaman çalınabilir
   return calinamazlar.has(s.id) || s.calinamaz !== undefined; // data-calinamaz: sunucu önceden biliyorsa
 }
 
@@ -105,18 +124,217 @@ function cal(i) {
     return;
   }
   oynaticiKutu.classList.remove("gizli");
+  if (s.yerel) {
+    yerelCal(s);
+    return;
+  }
+  yerelBirak();
   if (!hazir) {
     bekleyenSira = i;
     return;
   }
   bekleyenSira = null;
   player.loadVideoById(s.id);
+  calanBilgisiniGoster(s);
+  gecmiseEkle(s);
+}
+
+function calanBilgisiniGoster(s) {
   el("calan-baslik").textContent = s.baslik;
   el("calan-kanal").textContent = s.kanal;
   el("calan-kapak").src = s.kapak;
   document.title = `${s.baslik} · Senfoni`;
   vurgula();
   kilitEkrani(s);
+  window.dispatchEvent(new CustomEvent("sarki-degisti", { detail: s }));
+}
+
+// ---------- Yerel (indirilmiş) dosyalar ----------
+function yerelSarki(ad) {
+  const id = (ad.match(/\[([\w-]{6,})\]\.[^.]+$/) || [])[1];
+  return {
+    id: id || `yerel:${ad}`,
+    yerel: ad,
+    baslik: ad.replace(/\s*\[[\w-]{6,}\](?=\.[^.]+$)/, "").replace(/\.[^.]+$/, ""),
+    kanal: "İndirilen dosya",
+    kapak: id ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : "/static/ikon.svg",
+  };
+}
+
+function yerelCal(s) {
+  yerelMod = true;
+  oynaticiKutu.classList.add("yerel-mod");
+  oynaticiKutu.classList.remove("buyuk");
+  bekleyenSira = null;
+  if (hazir) player.pauseVideo();
+  yerelSes.src = `/yerel-medya/${encodeURIComponent(s.yerel)}`;
+  sesUygula();
+  yerelSes.play().catch(() => calmaDurumuGoster(false));
+  calanBilgisiniGoster(s);
+}
+
+function yerelBirak() {
+  if (!yerelMod) return;
+  yerelMod = false;
+  oynaticiKutu.classList.remove("yerel-mod");
+  yerelSes.pause();
+  yerelSes.removeAttribute("src");
+  yerelSes.load();
+}
+
+const caliyorMu = () =>
+  yerelMod ? !yerelSes.paused : hazir && player.getPlayerState() === YT.PlayerState.PLAYING;
+const oynaticiDevam = () => (yerelMod ? yerelSes.play().catch(() => {}) : player.playVideo());
+const oynaticiDuraklat = () => (yerelMod ? yerelSes.pause() : player.pauseVideo());
+const gecenSure = () => (yerelMod ? yerelSes.currentTime : player.getCurrentTime());
+const basaSar = () => (yerelMod ? (yerelSes.currentTime = 0) : player.seekTo(0));
+
+// ---------- En son dinlediklerim ----------
+const GECMIS_ANAHTAR = "senfoni_gecmis";
+const GECMIS_SINIR = 50;
+
+function gecmisOku() {
+  try {
+    const veri = JSON.parse(localStorage.getItem(GECMIS_ANAHTAR) || "[]");
+    return Array.isArray(veri) ? veri : [];
+  } catch {
+    return [];
+  }
+}
+
+function gecmiseEkle(s) {
+  if (!s || !s.id) return;
+  const kayit = {
+    id: s.id,
+    baslik: s.baslik || "",
+    kanal: s.kanal || "",
+    kapak: s.kapak || "",
+    sure: s.sure || "",
+  };
+  const guncel = [kayit, ...gecmisOku().filter((x) => x.id !== s.id)].slice(0, GECMIS_SINIR);
+  try {
+    localStorage.setItem(GECMIS_ANAHTAR, JSON.stringify(guncel));
+  } catch {
+    return;
+  }
+  gecmisGoster();
+}
+
+function sarkiSatiriOlustur(s, index) {
+  const li = document.createElement("li");
+  li.className = "sarki";
+  li.dataset.id = s.id;
+  li.dataset.baslik = s.baslik || "";
+  li.dataset.kanal = s.kanal || "";
+  li.dataset.kapak = s.kapak || "";
+  li.dataset.sure = s.sure || "";
+
+  const secLabel = document.createElement("label");
+  secLabel.className = "sarki-sec";
+  secLabel.title = "Seç";
+  const kutu = document.createElement("input");
+  kutu.type = "checkbox";
+  kutu.dataset.sec = "";
+  kutu.value = s.id;
+  secLabel.appendChild(kutu);
+
+  const siraSpan = document.createElement("span");
+  siraSpan.className = "sira";
+  siraSpan.textContent = String(index + 1);
+
+  const img = document.createElement("img");
+  img.className = "kapak";
+  img.src = s.kapak || "";
+  img.alt = "";
+  img.loading = "lazy";
+
+  const bilgi = document.createElement("div");
+  bilgi.className = "sarki-bilgi";
+  const baslikDiv = document.createElement("div");
+  baslikDiv.className = "sarki-baslik";
+  baslikDiv.textContent = s.baslik || "";
+  const kanalDiv = document.createElement("div");
+  kanalDiv.className = "sarki-kanal";
+  kanalDiv.textContent = s.kanal || "";
+  bilgi.append(baslikDiv, kanalDiv);
+
+  const indirBtn = document.createElement("button");
+  indirBtn.type = "button";
+  indirBtn.className = "indir-butonu";
+  indirBtn.dataset.indir = "";
+  indirBtn.dataset.id = s.id;
+  indirBtn.dataset.baslik = s.baslik || "";
+  indirBtn.dataset.kanal = s.kanal || "";
+  indirBtn.title = "Cihaza indir";
+  indirBtn.textContent = "⬇";
+
+  const sureSpan = document.createElement("span");
+  sureSpan.className = "sure";
+  sureSpan.textContent = s.sure || "";
+
+  li.append(secLabel, siraSpan, img, bilgi, indirBtn, sureSpan);
+  return li;
+}
+
+function gecmisGoster() {
+  const liste = gecmisOku();
+  const tamKap = el("son-dinlenenler-liste");
+  const temizleBtn = el("gecmis-temizle");
+  if (tamKap) {
+    tamKap.innerHTML = "";
+    if (!liste.length) {
+      if (temizleBtn) temizleBtn.hidden = true;
+      const bos = document.createElement("p");
+      bos.className = "bos";
+      bos.textContent = "Henüz dinlediğin bir şarkı yok.";
+      tamKap.appendChild(bos);
+    } else {
+      if (temizleBtn) temizleBtn.hidden = false;
+      const bolum = document.createElement("div");
+      bolum.className = "sarki-bolum";
+      bolum.innerHTML = `
+        <div class="sarki-arac">
+          <div class="sarki-arac-sol">
+            <button type="button" class="arac-buton" data-secim-modu title="İndirmek için şarkı seç">☑ Seç</button>
+            <label class="hepsini-sec" data-hepsini-sec-kap hidden>
+              <input type="checkbox" data-hepsini-sec> Tümünü seç
+            </label>
+            <span class="secili-sayi" data-secili-sayi hidden></span>
+            <button type="button" class="arac-buton" data-secilileri-cal hidden>▶ Seçilileri çal</button>
+            <button type="button" class="arac-buton" data-siraya-ekle hidden>＋ Sıraya ekle</button>
+          </div>
+          <div class="sarki-arac-sag">
+            <button type="button" class="arac-buton birincil" data-tumunu-cal>▶ Tümünü çal</button>
+            <button type="button" class="arac-buton" data-tumunu-indir>⬇ Tümünü indir (${liste.length})</button>
+            <button type="button" class="arac-buton birincil" data-secilenleri-indir disabled>⬇ Seçilenleri indir</button>
+          </div>
+        </div>
+      `;
+      const ol = document.createElement("ol");
+      ol.className = "sarki-listesi";
+      liste.forEach((s, i) => ol.appendChild(sarkiSatiriOlustur(s, i)));
+      bolum.appendChild(ol);
+      tamKap.appendChild(bolum);
+    }
+  }
+
+  const anaBolum = el("ana-son-dinlenenler");
+  const anaKap = el("ana-son-dinlenenler-liste");
+  if (anaBolum && anaKap) {
+    anaKap.innerHTML = "";
+    if (!liste.length) {
+      anaBolum.hidden = true;
+    } else {
+      anaBolum.hidden = false;
+      const bolum = document.createElement("div");
+      bolum.className = "sarki-bolum";
+      const ol = document.createElement("ol");
+      ol.className = "sarki-listesi";
+      liste.slice(0, 5).forEach((s, i) => ol.appendChild(sarkiSatiriOlustur(s, i)));
+      bolum.appendChild(ol);
+      anaKap.appendChild(bolum);
+    }
+  }
 }
 
 // ---------- Çalma sırası, karıştırma, tekrarlama ----------
@@ -174,8 +392,8 @@ function sonraki() {
 
 function onceki() {
   // Şarkının 3. saniyesini geçtiyse önce şarkıyı başa sar (müzik uygulamalarındaki gibi)
-  if (hazir && sira >= 0 && player.getCurrentTime() > 3) {
-    player.seekTo(0);
+  if (sira >= 0 && (yerelMod || hazir) && gecenSure() > 3) {
+    basaSar();
     return;
   }
   for (let j = sira - 1; j >= 0; j--) {
@@ -196,8 +414,8 @@ function onceki() {
 
 function sarkiBitti() {
   if (tekrarModu === "tek") {
-    player.seekTo(0);
-    player.playVideo();
+    basaSar();
+    oynaticiDevam();
     return;
   }
   sonraki();
@@ -327,8 +545,24 @@ function calmaBildir(mesaj, youtubeId = null) {
   calmaBildirimZamani = setTimeout(() => kutu.classList.remove("gorunur"), youtubeId ? 6000 : 2200);
 }
 
+// Dosya listeleri başka kodlarca sık sık yeniden çiziliyor; her seferinde çalan dosyayı tekrar işaretle
+let vurguZamani = 0;
+new MutationObserver(() => {
+  if (!kuyruk[sira]?.yerel) return;
+  cancelAnimationFrame(vurguZamani);
+  vurguZamani = requestAnimationFrame(vurgula);
+}).observe(document.body, { childList: true, subtree: true });
+
+function yerelAdi(o) {
+  return o.dataset.yerel || o.querySelector?.(".dosya-ad")?.title || "";
+}
+
 function vurgula() {
   const calanId = kuyruk[sira]?.id;
+  const calanYerel = kuyruk[sira]?.yerel;
+  document.querySelectorAll("main [data-yerel], main .dosya-satiri").forEach((o) => {
+    o.classList.toggle("caliyor", !!calanYerel && yerelAdi(o) === calanYerel);
+  });
   document.querySelectorAll("main .sarki").forEach((li) => {
     li.classList.toggle("caliyor", li.dataset.id === calanId);
     const calinamaz = calinamazMi(li.dataset);
@@ -347,13 +581,13 @@ function kilitEkrani(s) {
   });
   navigator.mediaSession.setActionHandler("nexttrack", sonraki);
   navigator.mediaSession.setActionHandler("previoustrack", onceki);
-  navigator.mediaSession.setActionHandler("play", () => player.playVideo());
-  navigator.mediaSession.setActionHandler("pause", () => player.pauseVideo());
+  navigator.mediaSession.setActionHandler("play", oynaticiDevam);
+  navigator.mediaSession.setActionHandler("pause", oynaticiDuraklat);
 }
 
 oynatBtn.onclick = () => {
-  if (!hazir || sira < 0) return;
-  player.getPlayerState() === YT.PlayerState.PLAYING ? player.pauseVideo() : player.playVideo();
+  if (sira < 0 || (!yerelMod && !hazir)) return;
+  caliyorMu() ? oynaticiDuraklat() : oynaticiDevam();
 };
 el("sonraki").onclick = sonraki;
 el("onceki").onclick = onceki;
@@ -362,10 +596,31 @@ el("buyut").onclick = () => oynaticiKutu.classList.toggle("buyuk");
 if (el("karistir")) el("karistir").onclick = karistirDegistir;
 if (el("tekrarla")) el("tekrarla").onclick = tekrarDegistir;
 oynaticiAraclariniGuncelle();
+gecmisGoster();
 vurgula(); // Daha önce çalınamadığı bilinen şarkıları ilk açılışta da soluk göster
 
 // ---------- Tıklamalar ----------
 document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-geri]")) {
+    // Uygulama içinde gelinen bir sayfa varsa ona dön; sayfa doğrudan açıldıysa ana sayfaya git
+    if (history.state !== null) history.back();
+    else sayfaYukle("/");
+    return;
+  }
+  if (e.target.closest("#gecmis-temizle")) {
+    localStorage.removeItem(GECMIS_ANAHTAR);
+    gecmisGoster();
+    return;
+  }
+  // İndirilmiş dosya kartı / satırı: aynı listedeki dosyaları sıraya alıp oynatıcıda çal
+  const yerelOge = e.target.closest("main [data-yerel]:not(.sarki), main .dosya-satiri");
+  if (yerelOge && !e.target.closest(".dosya-indir")) {
+    e.preventDefault();
+    const ogeler = [...yerelOge.parentElement.children].filter((o) => yerelAdi(o));
+    dogrudanTiklandi = true;
+    kuyruguKur(ogeler.map((o) => yerelSarki(yerelAdi(o))), ogeler.indexOf(yerelOge));
+    return;
+  }
   const secCalBtn = e.target.closest("[data-secilileri-cal]");
   if (secCalBtn) {
     kuyruguKur(secilenSarkilar(secCalBtn.closest(".sarki-bolum")));
@@ -438,6 +693,8 @@ function sesGoster() {
 
 function sesUygula() {
   sesGoster();
+  yerelSes.volume = sesSeviyesi / 100;
+  yerelSes.muted = sesKapali || sesSeviyesi === 0;
   if (!hazir) return;
   player.setVolume(sesSeviyesi);
   if (sesKapali || sesSeviyesi === 0) player.mute(); else player.unMute();
@@ -459,6 +716,81 @@ el("ses-dugme")?.addEventListener("click", () => {
 });
 sesGoster();
 
+// ---------- İlerleme çubuğu ----------
+function sureYaz(sn) {
+  sn = Number.isFinite(sn) && sn > 0 ? Math.floor(sn) : 0;
+  const s = String(sn % 60).padStart(2, "0");
+  const d = Math.floor(sn / 60) % 60;
+  const sa = Math.floor(sn / 3600);
+  return sa ? `${sa}:${String(d).padStart(2, "0")}:${s}` : `${d}:${s}`;
+}
+
+const ilerlemeCubugu = el("ilerleme");
+let ilerlemeSuruluyor = false;
+
+function suruyorMu() {
+  return !yerelMod && hazir && !!player.getVideoData?.().isLive;
+}
+
+function toplamSureAl() {
+  if (yerelMod) return yerelSes.duration;
+  return hazir ? player.getDuration() : 0;
+}
+
+function ilerlemeCiz(gecen, toplam) {
+  const oran = toplam > 0 ? Math.min(1, gecen / toplam) : 0;
+  ilerlemeCubugu.value = Math.round(oran * 1000);
+  ilerlemeCubugu.style.setProperty("--dolu", `${oran * 100}%`);
+  el("gecen-sure").textContent = sureYaz(gecen);
+}
+
+function ilerlemeGuncelle() {
+  if (!ilerlemeCubugu || ilerlemeSuruluyor || sira < 0 || (!yerelMod && !hazir)) return;
+  const canli = suruyorMu();
+  const toplam = canli ? 0 : toplamSureAl();
+  ilerlemeCubugu.disabled = canli || !(toplam > 0);
+  el("toplam-sure").textContent = canli ? "CANLI" : sureYaz(toplam);
+  ilerlemeCiz(gecenSure(), toplam);
+}
+
+if (ilerlemeCubugu) {
+  setInterval(ilerlemeGuncelle, 250);
+  // Sürüklerken sadece göster; bırakınca o saniyeye sar
+  ilerlemeCubugu.addEventListener("input", () => {
+    ilerlemeSuruluyor = true;
+    const toplam = toplamSureAl();
+    ilerlemeCiz((ilerlemeCubugu.value / 1000) * toplam, toplam);
+  });
+  ilerlemeCubugu.addEventListener("change", () => {
+    const hedef = (ilerlemeCubugu.value / 1000) * toplamSureAl();
+    if (Number.isFinite(hedef)) {
+      if (yerelMod) yerelSes.currentTime = hedef;
+      else if (hazir) player.seekTo(hedef, true);
+    }
+    ilerlemeSuruluyor = false;
+  });
+}
+
+// ---------- Üst bar: arama kutusu ekranın tam ortasında ----------
+// İki yan sütunu (logo / menü) genişi kadar eşitler; ekran yetmiyorsa taşmayan düzende kalır.
+const ustBar = document.querySelector(".ust-bar");
+function ustBariOrtala() {
+  if (!ustBar) return;
+  const yan = Math.ceil(Math.max(
+    ustBar.querySelector(".logo")?.scrollWidth || 0,
+    ustBar.querySelector(".hesap")?.scrollWidth || 0,
+  ));
+  const stil = getComputedStyle(ustBar);
+  const ic = ustBar.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight);
+  const sigar = innerWidth > 700 && ic - 2 * yan - 2 * parseFloat(stil.columnGap) >= 260;
+  ustBar.style.setProperty("--yan", `${yan}px`);
+  ustBar.classList.toggle("ortali", sigar);
+}
+if (ustBar) {
+  new ResizeObserver(ustBariOrtala).observe(ustBar);
+  ustBar.querySelectorAll(".logo, .hesap").forEach((e) => new ResizeObserver(ustBariOrtala).observe(e));
+}
+
 // ---------- Arama kutusu: temizle butonu ----------
 document.querySelector(".arama-temizle")?.addEventListener("click", () => {
   const kutu = document.querySelector(".arama-kutusu input");
@@ -474,6 +806,7 @@ async function sayfaYukle(url, gecmiseEkle = true) {
     const html = await cevap.text();
     const yeni = new DOMParser().parseFromString(html, "text/html");
     document.querySelector("main").replaceWith(yeni.querySelector("main"));
+    gecmisGoster();
     window.dispatchEvent(new Event("sayfa-yuklendi"));
     const yeniArama = yeni.querySelector(".arama-kutusu input");
     if (yeniArama) document.querySelector(".arama-kutusu input").value = yeniArama.value;

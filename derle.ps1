@@ -1,11 +1,15 @@
-﻿# MüzikApp'i tek klasörlük Windows uygulamasına derler.
-# Kullanım:  .\derle.ps1
-#            .\derle.ps1 -FFmpegYok      (ffmpeg'i pakete koymadan, küçük boyut)
+﻿# Senfoni'yi Windows uygulamasına derler.
 #
-# Sonuç: dist\MuzikApp\MuzikApp.exe  (klasörü komple taşıyabilirsiniz)
+# Kullanım:
+#   .\derle.ps1                 -> klasörlü sürüm (ffmpeg dahil): dist\Senfoni\Senfoni.exe
+#   .\derle.ps1 -TekDosya       -> tek dosya sürüm: dist\Senfoni-Tek.exe
+#   .\derle.ps1 -FFmpegYok      -> klasörlü sürüm, ffmpeg kopyalanmadan (küçük)
+#
+# Tek dosya sürümü ffmpeg'i içermez; MP3'e çevirme için sistemde ffmpeg gerekir.
 
 param(
-    [switch]$FFmpegYok
+    [switch]$FFmpegYok,
+    [switch]$TekDosya
 )
 
 $ErrorActionPreference = "Stop"
@@ -24,29 +28,76 @@ if ($LASTEXITCODE -ne 0) {
     & $Python -m pip install --upgrade pyinstaller
 }
 
-# Eski derlemeyi temizle
+# Ortak PyInstaller parametreleri
+$Parametreler = @(
+    "-m", "PyInstaller",
+    "--noconfirm",
+    "--clean",
+    "--windowed",
+    "--icon", "$Proje\static\ikon.ico",
+    "--add-data", "$Proje\templates;templates",
+    "--add-data", "$Proje\static;static",
+    "--collect-all", "yt_dlp",
+    "--exclude-module", "tkinter",
+    "--exclude-module", "unittest",
+    "--exclude-module", "pydoc"
+)
+
+if ($TekDosya) {
+    if (Test-Path "$Proje\dist\Senfoni-Tek.exe") {
+        Remove-Item "$Proje\dist\Senfoni-Tek.exe" -Force -ErrorAction SilentlyContinue
+    }
+    $Parametreler += @("--onefile", "--name", "Senfoni-Tek", "--distpath", "$Proje\dist")
+    if (Test-Path "$Proje\.env") {
+        # Anahtarlar exe'nin içine gömülür; ilk çalıştırmada %APPDATA%\MuzikApp\.env'e kopyalanır
+        $Parametreler += @("--add-data", "$Proje\.env;.")
+    }
+
+    Write-Host "Tek dosya derleniyor (birkaç dakika sürebilir)..." -ForegroundColor Cyan
+    & $Python @Parametreler "$Proje\masaustu.py"
+    if ($LASTEXITCODE -ne 0) { throw "PyInstaller derlemesi başarısız oldu." }
+
+    $HedefExe = Join-Path $Proje "dist\Senfoni-Tek.exe"
+    $Kullanim = @"
+Senfoni (tek dosya)
+===================
+
+Çalıştırmak için: Senfoni-Tek.exe (çift tıkla)
+Bu dosyayı istediğin yere kopyalayabilirsin; yanında başka dosya gerekmez.
+
+Ayarlar:
+  İlk çalıştırmada %APPDATA%\MuzikApp\.env oluşturulur.
+  YouTube API anahtarı ve Google giriş bilgileri oradadır.
+
+İndirilen şarkılar:
+  Varsayılan: C:\Users\<ad>\Music\MuzikApp
+  Değiştirmek için .env dosyasına:  INDIRME_KLASORU=D:\Muzik
+
+Notlar:
+  - MP3'e çevirme için sistemde ffmpeg kurulu olmalı.
+  - Uygulama Edge'in uygulama modunda açılır (adres çubuğu yok).
+  - Pencereyi kapatınca sunucu da kapanır.
+  - Log: %APPDATA%\MuzikApp\muzikapp.log
+"@
+    Set-Content -Path "$Proje\dist\KULLANIM-TEK.txt" -Value $Kullanim -Encoding UTF8
+
+    $boyut = [math]::Round((Get-Item $HedefExe).Length / 1MB, 0)
+    Write-Host ""
+    Write-Host "Hazır: $HedefExe  ($boyut MB)" -ForegroundColor Green
+    exit 0
+}
+
+# ---- Klasörlü sürüm ----
 if (Test-Path "$Proje\build") { Remove-Item "$Proje\build" -Recurse -Force -ErrorAction SilentlyContinue }
-if (Test-Path "$Proje\dist\MuzikApp") { Remove-Item "$Proje\dist\MuzikApp" -Recurse -Force -ErrorAction SilentlyContinue }
+if (Test-Path "$Proje\dist\Senfoni") { Remove-Item "$Proje\dist\Senfoni" -Recurse -Force -ErrorAction SilentlyContinue }
+
+$Parametreler += @("--onedir", "--name", "Senfoni")
 
 Write-Host "Derleniyor (birkaç dakika sürebilir)..." -ForegroundColor Cyan
-& $Python -m PyInstaller `
-    --noconfirm `
-    --clean `
-    --onedir `
-    --windowed `
-    --name "MuzikApp" `
-    --icon "$Proje\static\ikon.ico" `
-    --add-data "$Proje\templates;templates" `
-    --add-data "$Proje\static;static" `
-    --collect-all yt_dlp `
-    --exclude-module tkinter `
-    --exclude-module unittest `
-    --exclude-module pydoc `
-    "$Proje\masaustu.py"
-
+& $Python @Parametreler "$Proje\masaustu.py"
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller derlemesi başarısız oldu." }
 
-$Hedef = Join-Path $Proje "dist\MuzikApp"
+$Hedef = Join-Path $Proje "dist\Senfoni"
 
 # Ayarlar: .env exe'nin yanında okunur
 if (Test-Path "$Proje\.env") {
@@ -72,10 +123,11 @@ if (-not $FFmpegYok) {
 }
 
 $Kullanim = @"
-MüzikApp
-========
+Senfoni
+=======
 
-Çalıştırmak için: MuzikApp.exe (çift tıkla)
+Çalıştırmak için: Senfoni.exe (çift tıkla)
+Önemli: _internal klasörü exe ile aynı yerde kalmalı; klasörü bölmeyin.
 
 Ayarlar (.env):
   .env dosyası bu klasörde durur. YouTube API anahtarı ve Google giriş
@@ -94,5 +146,5 @@ Set-Content -Path (Join-Path $Hedef "KULLANIM.txt") -Value $Kullanim -Encoding U
 
 $boyut = [math]::Round(((Get-ChildItem $Hedef -Recurse | Measure-Object Length -Sum).Sum) / 1MB, 0)
 Write-Host ""
-Write-Host "Hazır: $Hedef\MuzikApp.exe  ($boyut MB)" -ForegroundColor Green
+Write-Host "Hazır: $Hedef\Senfoni.exe  ($boyut MB)" -ForegroundColor Green
 exit 0

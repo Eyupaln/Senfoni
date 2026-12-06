@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block baslik %}Beğenilen Şarkılar · Senfoni{% endblock %}
+{% block icerik %}
+<section class="playlist-baslik begenilenler-baslik">
+  <div class="begenilenler-kapak" aria-hidden="true">♥</div>
+  <div>
+    <div class="etiket">Kütüphane</div>
+    <h1>Beğenilen Şarkılar</h1>
+    <div class="alt-bilgi" id="begenilenler-sayi">Bu cihazda saklanır</div>
+    <div class="playlist-butonlar">
+      <button class="tumunu-cal" data-tumunu-cal>Tümünü çal</button>
+    </div>
+  </div>
+</section>
+<div id="begenilenler-liste"></div>
+{% endblock %}

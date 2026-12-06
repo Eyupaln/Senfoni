@@ -1,10 +1,13 @@
 {% extends "base.html" %}
-{% block baslik %}İndirmeler · MüzikApp{% endblock %}
+{% block baslik %}İndirmeler · Senfoni{% endblock %}
 {% block icerik %}
 <section class="indirmeler-sayfa">
   <div class="indirmeler-ust">
     <h1>İndirmeler</h1>
     <div class="indirmeler-arac">
+      <button type="button" data-tumunu-duraklat hidden>⏸ Tümünü duraklat</button>
+      <button type="button" data-tumunu-devam hidden>▶ Devam et</button>
+      <button type="button" data-tumunu-iptal hidden>✕ Tümünü iptal</button>
       <button type="button" data-klasor-ac>Klasörü aç</button>
       <button type="button" data-listeyi-temizle>Bitenleri temizle</button>
     </div>

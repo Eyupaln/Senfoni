@@ -19,7 +19,7 @@
   {% endif %}
   <ol class="sarki-listesi">
     {% for s in sarkilar %}
-    <li class="sarki" data-id="{{ s.id }}" data-baslik="{{ s.baslik }}" data-kanal="{{ s.kanal }}" data-kapak="{{ s.kapak }}"{% if not s.gomulebilir %} data-calinamaz{% endif %}>
+    <li class="sarki" data-id="{{ s.id }}" data-baslik="{{ s.baslik }}" data-kanal="{{ s.kanal }}" data-kapak="{{ s.kapak }}" data-sure="{{ s.sure }}"{% if not s.gomulebilir %} data-calinamaz{% endif %}>
       <label class="sarki-sec" title="Seç">
         <input type="checkbox" data-sec value="{{ s.id }}">
       </label>

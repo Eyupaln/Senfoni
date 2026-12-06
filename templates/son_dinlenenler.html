@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block baslik %}En Son Dinlediklerim · Senfoni{% endblock %}
+{% block icerik %}
+<section class="gecmis-ust">
+  <div>
+    <h1>En son dinlediklerim</h1>
+    <p class="alt-bilgi">Son dinlediğin şarkılar bu cihazda saklanır.</p>
+  </div>
+  <button type="button" id="gecmis-temizle" class="arac-buton" hidden>Geçmişi temizle</button>
+</section>
+<div id="son-dinlenenler-liste"></div>
+{% endblock %}

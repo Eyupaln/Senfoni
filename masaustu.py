@@ -1,4 +1,4 @@
-"""MüzikApp'i masaüstünde kendi penceresinde açar.
+"""Senfoni'yi masaüstünde kendi penceresinde açar.
 
 Çalıştırmak için:  python masaustu.py
 Exe olarak derlemek için:  derle.ps1
@@ -80,7 +80,7 @@ def hata_goster(mesaj):
         try:
             import ctypes
 
-            ctypes.windll.user32.MessageBoxW(0, mesaj, "MüzikApp", 0x10)
+            ctypes.windll.user32.MessageBoxW(0, mesaj, "Senfoni", 0x10)
         except Exception:
             pass
 
@@ -117,14 +117,26 @@ def pencereleri_sessize_ayarla():
             sys.stderr = bos
 
 
+def _profil_acik_mi(profil):
+    """Edge bu profili kullanmaya devam ediyorsa True döndürür."""
+    kilit = profil / "lockfile"
+    if not kilit.exists():
+        return False
+    try:
+        with open(kilit, "r+b"):
+            return False
+    except OSError:
+        return True
+
+
 def main():
     pencereleri_sessize_ayarla()
-    log(f"MüzikApp başlıyor: {ADRES}")
+    log(f"Senfoni başlıyor: {ADRES}")
 
     threading.Thread(target=sunucuyu_baslat, daemon=True).start()
     if not sunucuyu_bekle():
         hata_goster(
-            "MüzikApp sunucusu başlatılamadı.\n\n"
+            "Senfoni sunucusu başlatılamadı.\n\n"
             f"Ayrıntılar için şu dosyaya bakın:\n{VERI_KLASORU / 'muzikapp.log'}"
         )
         return
@@ -167,7 +179,15 @@ def main():
         hata_goster(f"Edge açılamadı:\n{hata}")
         return
 
+    baslangic = time.monotonic()
     pencere.wait()  # Pencere kapanana kadar bekle, sonra sunucu da kapansın
+    if time.monotonic() - baslangic < 5.0:
+        # Edge mevcut bir işleme devredip hemen çıkmış olabilir; profil kilidi
+        # açık kaldığı sürece sunucuyu ayakta tut.
+        log("Edge başlangıç işlemi hızlı kapandı; profil kilidi kontrol ediliyor.")
+        time.sleep(2.0)
+        while _profil_acik_mi(profil):
+            time.sleep(1.5)
     log("Pencere kapandı, uygulama kapanıyor.")
 
 
@@ -175,4 +195,4 @@ if __name__ == "__main__":
     try:
         main()
     except Exception:
-        hata_goster("MüzikApp beklenmedik bir hata ile kapandı:\n\n" + traceback.format_exc())
+        hata_goster("Senfoni beklenmedik bir hata ile kapandı:\n\n" + traceback.format_exc())

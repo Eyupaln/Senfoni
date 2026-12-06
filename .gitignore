@@ -4,3 +4,20 @@ __pycache__/
 build/
 dist/
 *.spec
+
+# Loglar
+*.log
+muzikapp.log
+
+# Derleme çıktıları ve bağımlılıklar
+target/
+node_modules/
+
+# Yerel indirilen medya
+indirilenler/
+*.mp3
+*.m4a
+*.webm
+*.opus
+*.part
+*.ytdl

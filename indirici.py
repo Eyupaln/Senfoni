@@ -29,6 +29,14 @@ class IndirmeHatasi(Exception):
     """İndirme kuyruğuyla ilgili, kullanıcıya gösterilebilir hata."""
 
 
+class _IndirmeIptal(Exception):
+    """Kullanıcı indirmeyi iptal ettiğinde yt-dlp'yi durdurmak için iç sinyal."""
+
+
+class _IndirmeDuraklatildi(Exception):
+    """Kullanıcı indirmeyi duraklattığında yt-dlp'yi durdurmak için iç sinyal."""
+
+
 def _klasor_bul():
     ozel = os.getenv("INDIRME_KLASORU")
     return Path(ozel).expanduser() if ozel else Path.home() / "Music" / "MuzikApp"
@@ -58,10 +66,12 @@ KLASOR = _klasor_bul()
 FFMPEG = _ffmpeg_bul()
 
 _kilit = threading.Lock()
-_kuyruk = queue.Queue()
+_uyandir = threading.Condition(_kilit)  # işçiye "yeni iş var" sinyali
 _isler = {}  # video_id -> iş sözlüğü
 _isci = None
 _isci_pid = None  # işçi thread'inin başlatıldığı süreç
+_kuyruk_acik = threading.Event()  # kapalıyken işçi yeni iş almaz, inen iş yarıda durur
+_kuyruk_acik.set()
 
 
 class _Sessiz:
@@ -94,15 +104,19 @@ def _insan_hiz(byte_sn):
 
 def _ilerleme(veri, video_id):
     """yt-dlp'nin ilerleme kancası; iş sözlüğünü güncel tutar."""
-    if veri.get("status") != "downloading":
-        return
-    toplam = veri.get("total_bytes") or veri.get("total_bytes_estimate") or 0
-    inen = veri.get("downloaded_bytes") or 0
-    yuzde = int(inen * 100 / toplam) if toplam else 0
     with _kilit:
         is_ = _isler.get(video_id)
-        if not is_ or is_["durum"] != "indiriliyor":
+        if not is_:
+            raise _IndirmeIptal()
+        if is_["durum"] == "iptal":
+            raise _IndirmeIptal()
+        if is_["durum"] == "duraklatildi" or not _kuyruk_acik.is_set():
+            raise _IndirmeDuraklatildi()
+        if veri.get("status") != "downloading" or is_["durum"] != "indiriliyor":
             return
+        toplam = veri.get("total_bytes") or veri.get("total_bytes_estimate") or 0
+        inen = veri.get("downloaded_bytes") or 0
+        yuzde = int(inen * 100 / toplam) if toplam else 0
         # Ses ve video ayrı indirilirse yüzde geri sıçramasın
         is_["yuzde"] = max(is_.get("yuzde") or 0, min(yuzde, 99))
         is_["hiz"] = _insan_hiz(veri.get("speed"))
@@ -116,14 +130,19 @@ def _dosya_bul(video_id):
     if not KLASOR.exists():
         return None
     isaret = f"[{video_id}]"
-    adaylar = [
-        p
-        for p in KLASOR.iterdir()
-        if p.is_file() and isaret in p.name and p.suffix.lower() not in {".part", ".ytdl", ".temp"}
-    ]
+    adaylar = []
+    for p in KLASOR.iterdir():
+        if not p.is_file() or isaret not in p.name or p.suffix.lower() in {".part", ".ytdl", ".temp"}:
+            continue
+        try:
+            bilgi = p.stat()
+        except OSError:
+            continue
+        if bilgi.st_size > 0:  # Boş (yarıda bozulmuş) dosya indirilmiş sayılmaz
+            adaylar.append((bilgi.st_mtime, p))
     if not adaylar:
         return None
-    return max(adaylar, key=lambda p: p.stat().st_mtime)
+    return max(adaylar)[1]
 
 
 def _klasor_hazir():
@@ -178,37 +197,114 @@ def _hata_metni(hata):
     return mesaj or "İndirme başarısız oldu."
 
 
+def _bekleyen_sec():
+    """Sıradaki bekleyen işi seçer. Çağrı sırasında kilit tutulmalı."""
+    adaylar = [
+        (is_.get("eklendi") or 0, video_id)
+        for video_id, is_ in _isler.items()
+        if is_.get("durum") == "bekliyor"
+    ]
+    if not adaylar:
+        return None
+    adaylar.sort()
+    return adaylar[0][1]
+
+
+def _parca_temizle(video_id):
+    """İptal edilen indirmeye ait yarım kalmış geçici dosyaları siler."""
+    if not KLASOR.exists():
+        return
+    isaret = f"[{video_id}]"
+    for p in KLASOR.iterdir():
+        if p.is_file() and isaret in p.name and p.suffix.lower() in {".part", ".ytdl", ".temp"}:
+            try:
+                p.unlink()
+            except OSError:
+                pass
+
+
+def _tek_is(video_id):
+    """Bir videoyu indirir ve durumunu günceller."""
+    with _kilit:
+        is_ = _isler.get(video_id)
+        if not is_ or is_["durum"] != "bekliyor":
+            return
+        is_["durum"] = "indiriliyor"
+        is_["hata"] = None
+    try:
+        _indir(video_id)
+        dosya = _dosya_bul(video_id)
+        with _kilit:
+            is_ = _isler.get(video_id)
+            if not is_ or is_["durum"] == "iptal":
+                _isler.pop(video_id, None)
+                return
+            if is_["durum"] == "duraklatildi":
+                is_["hiz"] = None
+                is_["kalan"] = None
+                return
+            is_["durum"] = "bitti"
+            is_["yuzde"] = 100
+            is_["hiz"] = None
+            is_["kalan"] = None
+            is_["bitti"] = time.time()
+            is_["dosya"] = dosya.name if dosya else None
+            if dosya:
+                is_["boyut"] = dosya.stat().st_size
+    except _IndirmeDuraklatildi:
+        with _kilit:
+            is_ = _isler.get(video_id)
+            if is_:
+                # Kuyruk durdurulduysa iş sıraya geri döner; kuyruk açılınca kaldığı yerden sürer.
+                is_["durum"] = "bekliyor" if is_["durum"] == "indiriliyor" else "duraklatildi"
+                is_["hiz"] = None
+                is_["kalan"] = None
+    except _IndirmeIptal:
+        with _kilit:
+            _isler.pop(video_id, None)
+        _parca_temizle(video_id)
+    except Exception as hata:  # yt-dlp dahil her türlü indirme hatası
+        with _kilit:
+            is_ = _isler.get(video_id)
+            if not is_ or is_["durum"] == "iptal":
+                _isler.pop(video_id, None)
+                _parca_temizle(video_id)
+                return
+            if is_["durum"] == "duraklatildi":
+                is_["hiz"] = None
+                is_["kalan"] = None
+                return
+            if not _kuyruk_acik.is_set():
+                is_["durum"] = "bekliyor"
+                is_["hiz"] = None
+                is_["kalan"] = None
+                return
+            is_["durum"] = "hata"
+            is_["hiz"] = None
+            is_["kalan"] = None
+            is_["hata"] = _hata_metni(hata)
+
+
 def _isci_calistir():
+    """Kuyruk yerine _isler içindeki "bekliyor" işlerini tarar.
+
+    Böylece işçi thread'i herhangi bir nedenle ölürse yeniden başlatıldığında
+    bekleyen işleri kendiliğinden bulur; kuyrukta kaybolan iş kalmaz.
+    """
     while True:
-        video_id = _kuyruk.get()
         try:
             with _kilit:
-                is_ = _isler.get(video_id)
-                if not is_ or is_["durum"] != "bekliyor":
+                if not _kuyruk_acik.is_set():
+                    _uyandir.wait(timeout=30)
                     continue
-                is_["durum"] = "indiriliyor"
-                is_["yuzde"] = 0
-                is_["hata"] = None
-            try:
-                _indir(video_id)
-                dosya = _dosya_bul(video_id)
-                with _kilit:
-                    is_["durum"] = "bitti"
-                    is_["yuzde"] = 100
-                    is_["hiz"] = None
-                    is_["kalan"] = None
-                    is_["bitti"] = time.time()
-                    is_["dosya"] = dosya.name if dosya else None
-                    if dosya:
-                        is_["boyut"] = dosya.stat().st_size
-            except Exception as hata:  # yt-dlp dahil her türlü indirme hatası
-                with _kilit:
-                    is_["durum"] = "hata"
-                    is_["hiz"] = None
-                    is_["kalan"] = None
-                    is_["hata"] = _hata_metni(hata)
-        finally:
-            _kuyruk.task_done()
+                video_id = _bekleyen_sec()
+                if video_id is None:
+                    _uyandir.wait(timeout=30)
+                    continue
+            _tek_is(video_id)
+        except Exception:
+            # İşçi asla sessizce ölmesin; kısa bir beklemeden sonra devam et.
+            time.sleep(1)
 
 
 def _isciyi_baslat():
@@ -219,6 +315,12 @@ def _isciyi_baslat():
     # çalışmaz; bu yüzden süreç kimliğini de kontrol ediyoruz.
     if _isci is not None and _isci_pid == pid and _isci.is_alive():
         return
+    # Ölmüş/eski işçiden yarıda kalan işleri yeniden "bekliyor" yap.
+    with _kilit:
+        for is_ in _isler.values():
+            if is_.get("durum") == "indiriliyor":
+                is_["durum"] = "bekliyor"
+                is_["yuzde"] = 0
     _isci = threading.Thread(target=_isci_calistir, name="muzik-indirici", daemon=True)
     _isci_pid = pid
     _isci.start()
@@ -230,10 +332,29 @@ def ekle(video_id, baslik="", kanal=""):
     if not re.fullmatch(r"[\w-]{6,}", video_id):
         raise IndirmeHatasi("Geçersiz video kimliği.")
     _klasor_hazir()
+    devam_edilecek = None
     with _kilit:
         mevcut = _isler.get(video_id)
-        if mevcut and mevcut["durum"] in ("bekliyor", "indiriliyor", "bitti"):
+        if mevcut and mevcut["durum"] == "bitti":
+            dosya = _dosya_bul(video_id)
+            if dosya:
+                mevcut["dosya"] = dosya.name
+                return {**mevcut, "zaten_vardi": True}
+            _isler.pop(video_id, None)  # Dosya diskten silinmiş: yeniden indirilebilir
+            mevcut = None
+        if mevcut and mevcut["durum"] in ("bekliyor", "indiriliyor"):
             return dict(mevcut)
+        if mevcut and mevcut["durum"] == "duraklatildi":
+            mevcut["durum"] = "bekliyor"
+            mevcut["hata"] = None
+            devam_edilecek = dict(mevcut)
+    if devam_edilecek is not None:
+        _isciyi_baslat()
+        with _kilit:
+            _uyandir.notify_all()
+        return devam_edilecek
+
+    with _kilit:
 
         dosya = _dosya_bul(video_id)
         if dosya:
@@ -252,7 +373,7 @@ def ekle(video_id, baslik="", kanal=""):
                 "bitti": dosya.stat().st_mtime,
             }
             _isler[video_id] = is_
-            return dict(is_)
+            return {**is_, "zaten_vardi": True}
 
         is_ = {
             "id": video_id,
@@ -272,14 +393,23 @@ def ekle(video_id, baslik="", kanal=""):
     # Gunicorn gibi sunucularda işçi thread'i fork'tan sonra başlamamış olabilir;
     # her eklemede gerekirse yeniden başlat (zaten çalışıyorsa hiçbir şey yapmaz).
     _isciyi_baslat()
-    _kuyruk.put(video_id)
+    with _kilit:
+        _uyandir.notify_all()
     return dict(is_)
 
 
 def isler():
     """Kuyruktaki ve bitmiş işlerin anlık kopyası (eklenme sırasıyla)."""
     with _kilit:
-        return [dict(is_) for is_ in _isler.values()]
+        liste = [dict(is_) for is_ in _isler.values()]
+        bekleyen = any(is_.get("durum") in ("bekliyor", "indiriliyor") for is_ in _isler.values())
+    # İşçi herhangi bir nedenle ölmüşse ve bekleyen iş varsa yeniden başlat.
+    if bekleyen and (_isci is None or _isci_pid != os.getpid() or not _isci.is_alive()):
+        try:
+            _isciyi_baslat()
+        except Exception:
+            pass
+    return liste
 
 
 def temizle():
@@ -287,6 +417,80 @@ def temizle():
     with _kilit:
         for video_id in [v for v, i in _isler.items() if i["durum"] in ("bitti", "hata")]:
             _isler.pop(video_id, None)
+
+
+def duraklat(video_id=None):
+    """Tek bir indirmeyi (veya video_id None ise tüm aktif indirmeleri) duraklatır."""
+    with _kilit:
+        hedefler = [_isler[video_id]] if video_id and video_id in _isler else list(_isler.values())
+        degisen = 0
+        for is_ in hedefler:
+            if is_["durum"] in ("bekliyor", "indiriliyor"):
+                is_["durum"] = "duraklatildi"
+                is_["hiz"] = None
+                is_["kalan"] = None
+                degisen += 1
+        return degisen
+
+
+def devam_et(video_id=None):
+    """Duraklatılmış tek bir indirmeyi (veya tümünü) yeniden kuyruğa alır."""
+    with _kilit:
+        hedefler = [_isler[video_id]] if video_id and video_id in _isler else list(_isler.values())
+        degisen = 0
+        for is_ in hedefler:
+            if is_["durum"] == "duraklatildi":
+                is_["durum"] = "bekliyor"
+                is_["hata"] = None
+                degisen += 1
+    if degisen:
+        _isciyi_baslat()
+        with _kilit:
+            _uyandir.notify_all()
+    return degisen
+
+
+def kuyruk_duraklat():
+    """Kuyruğun tamamını durdurur: inen iş yarıda kalır, sıradakiler başlamaz."""
+    _kuyruk_acik.clear()
+
+
+def kuyruk_devam():
+    """Kuyruğu yeniden açar ve tek tek duraklatılmış işleri de sıraya alır."""
+    _kuyruk_acik.set()
+    devam_et()
+    _isciyi_baslat()
+    with _kilit:
+        _uyandir.notify_all()
+
+
+def kuyruk_durdu():
+    return not _kuyruk_acik.is_set()
+
+
+def iptal(video_id=None):
+    """Tek bir indirmeyi (veya video_id None ise tüm kuyruğu) iptal eder/kaldırır."""
+    temizlenecek = []
+    with _kilit:
+        kimlikler = [video_id] if video_id else list(_isler.keys())
+        degisen = 0
+        for vid in kimlikler:
+            is_ = _isler.get(vid)
+            if not is_:
+                continue
+            degisen += 1
+            if is_["durum"] == "indiriliyor":
+                is_["durum"] = "iptal"
+                is_["hiz"] = None
+                is_["kalan"] = None
+            else:
+                durum = is_["durum"]
+                _isler.pop(vid, None)
+                if durum != "bitti":
+                    temizlenecek.append(vid)
+    for vid in temizlenecek:
+        _parca_temizle(vid)
+    return degisen
 
 
 def dosyalar():

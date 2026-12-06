@@ -4,6 +4,7 @@
 
 let isDurumlari = new Map();
 let indirilenIdler = new Set();
+let kuyrukDurdu = false;
 let sayac = null;
 let bildirimZaman = null;
 
@@ -28,7 +29,15 @@ function boyutMetni(byte) {
 }
 
 function durumMetni(is_) {
-  if (is_.durum === "bekliyor") return "Kuyrukta";
+  if (is_.durum === "bekliyor") {
+    if (!kuyrukDurdu) return "Kuyrukta";
+    const yuzde = Math.max(0, is_.yuzde || 0);
+    return yuzde ? `Kuyruk duraklatıldı · %${yuzde}` : "Kuyruk duraklatıldı";
+  }
+  if (is_.durum === "duraklatildi") {
+    const yuzde = Math.max(0, is_.yuzde || 0);
+    return yuzde ? `Duraklatıldı · %${yuzde}` : "Duraklatıldı";
+  }
   if (is_.durum === "indiriliyor") {
     const parcalar = [`%${Math.max(0, is_.yuzde || 0)}`];
     if (is_.hiz) parcalar.push(is_.hiz);
@@ -36,6 +45,7 @@ function durumMetni(is_) {
     return parcalar.join(" · ");
   }
   if (is_.durum === "bitti") return `Klasöre kaydedildi · ${boyutMetni(is_.boyut)}`;
+  if (is_.durum === "iptal") return "İptal ediliyor…";
   return is_.hata || "İndirme başarısız";
 }
 
@@ -60,6 +70,9 @@ function butonuUygula(btn, is_) {
   if (is_.durum === "bekliyor") {
     btn.textContent = "⏳";
     btn.title = "Kuyrukta bekliyor";
+  } else if (is_.durum === "duraklatildi") {
+    btn.textContent = "⏸";
+    btn.title = "Duraklatıldı — devam etmek için tıkla";
   } else if (is_.durum === "indiriliyor") {
     btn.textContent = `%${Math.max(0, is_.yuzde || 0)}`;
     btn.title = durumMetni(is_);
@@ -107,7 +120,11 @@ async function indirTikla(btn) {
     if (!cevap.ok) throw new Error(veri.hata || "İndirme başlatılamadı.");
     isDurumlari.set(veri.is.id, veri.is);
     butonuUygula(btn, veri.is);
-    bildir(`${veri.is.baslik} indirme kuyruğuna eklendi.`);
+    if (veri.is.zaten_vardi || veri.is.durum === "bitti") {
+      bildir(`Zaten mevcut: ${veri.is.dosya || veri.is.baslik}`);
+    } else {
+      bildir(`${veri.is.baslik} indirme kuyruğuna eklendi.`);
+    }
   } catch (hata) {
     btn.dataset.durum = "hata";
     btn.textContent = "⚠";
@@ -258,19 +275,56 @@ function kuyrukSatiri(is_) {
   ad.title = is_.baslik;
   bilgi.append(ad, eleman("div", "indirme-kanal", is_.kanal || ""));
 
+  const sag = eleman("div", "indirme-sag");
   const durum = eleman("div", "indirme-durum-metin", durumMetni(is_));
   if (is_.durum === "bitti" && is_.dosya) durum.title = is_.dosya;
+  sag.append(durum);
+
+  const islemler = eleman("div", "indirme-islemler");
+  if (is_.durum === "bekliyor" || is_.durum === "indiriliyor") {
+    const duraklatBtn = eleman("button", "indirme-dugme", "⏸");
+    duraklatBtn.type = "button";
+    duraklatBtn.title = "Duraklat";
+    duraklatBtn.setAttribute("aria-label", "Duraklat");
+    duraklatBtn.dataset.indirDuraklat = is_.id;
+    islemler.append(duraklatBtn);
+  } else if (is_.durum === "duraklatildi") {
+    const devamBtn = eleman("button", "indirme-dugme", "▶");
+    devamBtn.type = "button";
+    devamBtn.title = "Devam et";
+    devamBtn.setAttribute("aria-label", "Devam et");
+    devamBtn.dataset.indirDevam = is_.id;
+    islemler.append(devamBtn);
+  }
+  if (is_.durum !== "iptal") {
+    const iptalBtn = eleman("button", "indirme-dugme iptal", "✕");
+    iptalBtn.type = "button";
+    iptalBtn.title = is_.durum === "bitti" || is_.durum === "hata" ? "Listeden kaldır" : "İndirmeyi iptal et";
+    iptalBtn.setAttribute("aria-label", iptalBtn.title);
+    iptalBtn.dataset.indirIptal = is_.id;
+    islemler.append(iptalBtn);
+  }
+  sag.append(islemler);
 
   const cubuk = eleman("div", "ilerleme");
   const dolgu = eleman("span");
   dolgu.style.width = `${is_.durum === "bitti" ? 100 : is_.yuzde || 0}%`;
   cubuk.append(dolgu);
 
-  satir.append(bilgi, durum, cubuk);
+  satir.append(bilgi, sag, cubuk);
   return satir;
 }
 
 function kuyruguCiz(liste) {
+  const duraklatTumu = document.querySelector("[data-tumunu-duraklat]");
+  const devamTumu = document.querySelector("[data-tumunu-devam]");
+  const iptalTumu = document.querySelector("[data-tumunu-iptal]");
+  const aktifVar = liste.some((i) => i.durum === "bekliyor" || i.durum === "indiriliyor");
+  if (duraklatTumu) duraklatTumu.hidden = kuyrukDurdu || !aktifVar;
+  if (devamTumu) devamTumu.hidden = !kuyrukDurdu && !liste.some((i) => i.durum === "duraklatildi");
+  document.body.classList.toggle("kuyruk-durdu", kuyrukDurdu);
+  if (iptalTumu) iptalTumu.hidden = !liste.some((i) => i.durum === "bekliyor" || i.durum === "indiriliyor" || i.durum === "duraklatildi");
+
   const kap = document.getElementById("indirme-listesi");
   if (!kap) return;
   kap.textContent = "";
@@ -279,6 +333,18 @@ function kuyruguCiz(liste) {
     return;
   }
   [...liste].reverse().forEach((is_) => kap.append(kuyrukSatiri(is_)));
+}
+
+async function indirmeIslem(yol, id = null) {
+  try {
+    await fetch(yol, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(id ? { id } : {}),
+    });
+  } finally {
+    yenile();
+  }
 }
 
 function dosyaSatiri(dosya) {
@@ -343,6 +409,7 @@ async function yenile() {
     const eskiler = isDurumlari;
     isDurumlari = new Map(veri.isler.map((is_) => [is_.id, is_]));
     indirilenIdler = new Set(veri.indirilen || []);
+    kuyrukDurdu = Boolean(veri.kuyruk_durdu);
     butonlariGuncelle();
     const bitenler = [...isDurumlari.values()].filter((is_) => {
       const eski = eskiler.get(is_.id);
@@ -352,7 +419,7 @@ async function yenile() {
     else if (bitenler.length > 1) bildir(`${bitenler.length} şarkı klasöre kaydedildi.`);
     kuyruguCiz(veri.isler);
     if (document.getElementById("dosya-listesi")) dosyalariCiz();
-    const calisiyor = veri.isler.some(
+    const calisiyor = !kuyrukDurdu && veri.isler.some(
       (is_) => is_.durum === "bekliyor" || is_.durum === "indiriliyor"
     );
     zamanla(calisiyor ? 1000 : 5000);
@@ -399,6 +466,43 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("[data-listeyi-temizle]")) {
     e.preventDefault();
     listeyiTemizle();
+    return;
+  }
+  const duraklatBtn = e.target.closest("[data-indir-duraklat]");
+  if (duraklatBtn) {
+    e.preventDefault();
+    indirmeIslem("/indir/duraklat", duraklatBtn.dataset.indirDuraklat);
+    return;
+  }
+  const devamBtn = e.target.closest("[data-indir-devam]");
+  if (devamBtn) {
+    e.preventDefault();
+    indirmeIslem("/indir/devam", devamBtn.dataset.indirDevam);
+    return;
+  }
+  const iptalBtn = e.target.closest("[data-indir-iptal]");
+  if (iptalBtn) {
+    e.preventDefault();
+    indirmeIslem("/indir/iptal", iptalBtn.dataset.indirIptal);
+    return;
+  }
+  if (e.target.closest("[data-tumunu-duraklat]")) {
+    e.preventDefault();
+    kuyrukDurdu = true;
+    kuyruguCiz([...isDurumlari.values()]);
+    indirmeIslem("/indir/kuyruk/duraklat");
+    return;
+  }
+  if (e.target.closest("[data-tumunu-devam]")) {
+    e.preventDefault();
+    kuyrukDurdu = false;
+    kuyruguCiz([...isDurumlari.values()]);
+    indirmeIslem("/indir/kuyruk/devam");
+    return;
+  }
+  if (e.target.closest("[data-tumunu-iptal]")) {
+    e.preventDefault();
+    indirmeIslem("/indir/iptal");
   }
 });
 

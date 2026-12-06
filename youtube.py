@@ -245,11 +245,13 @@ def benim_playlistlerim(token):
 
 
 @lru_cache(maxsize=200)
-def ara(sorgu, sadece_cc=False):
-    """YouTube'da video arar. Her arama 100 kota birimi harcar, bu yüzden sonuçları hafızada tutuyoruz."""
-    parametre = dict(part="snippet", q=sorgu, type="video", maxResults=25, videoEmbeddable="true")
+def ara(sorgu, sadece_cc=False, sayfa_token=None):
+    """YouTube'da video arar (50'şerli sayfalar). Her arama 100 kota birimi harcar."""
+    parametre = dict(part="snippet", q=sorgu, type="video", maxResults=50, videoEmbeddable="true")
     if sadece_cc:
         parametre["videoLicense"] = "creativeCommon"
+    if sayfa_token:
+        parametre["pageToken"] = sayfa_token
     veri = _istek("search", **parametre)
     # Sanatçı aramalarında YouTube bazen kanal ve playlist de döndürüyor; sadece videoları al
     ham = [
@@ -258,4 +260,8 @@ def ara(sorgu, sadece_cc=False):
         if "videoId" in item.get("id", {})
     ]
     ayrinti = _video_ayrintilari([vid for vid, _ in ham])
-    return [_sarki_olustur(vid, sn, ayrinti) for vid, sn in ham]
+    return {
+        "sarkilar": [_sarki_olustur(vid, sn, ayrinti) for vid, sn in ham],
+        "sonraki_sayfa": veri.get("nextPageToken"),
+        "onceki_sayfa": veri.get("prevPageToken"),
+    }

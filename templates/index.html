@@ -16,4 +16,43 @@
   <p class="ipucu-alt">Giriş yapınca playlistlerin otomatik gelir.</p>
   {% endif %}
 </section>
+
+<section id="ana-kutuphanem" class="ana-gecmis kutuphanem">
+  <div class="ana-gecmis-ust">
+    <h2>Kütüphanem</h2>
+    <a href="/begenilenler" class="ana-gecmis-tumu">Beğenilenler →</a>
+  </div>
+  <div id="ana-kutuphanem-liste" class="kutuphane-izgara"></div>
+</section>
+
+<section id="ana-son-dinlenenler" class="ana-gecmis" hidden>
+  <div class="ana-gecmis-ust">
+    <h2>En son dinlediklerim</h2>
+    <a href="/son-dinlenenler" class="ana-gecmis-tumu">Tümünü gör →</a>
+  </div>
+  <div id="ana-son-dinlenenler-liste"></div>
+</section>
+
+<section id="ana-indirilenler" class="ana-gecmis" hidden>
+  <div class="ana-gecmis-ust">
+    <h2>İndirdiklerim</h2>
+    <a href="/indirmeler" class="ana-gecmis-tumu">Tümünü gör →</a>
+  </div>
+  <div id="ana-indirilenler-liste" class="indirilen-kartlar"></div>
+</section>
+
+<section class="oneri">
+  <h2>Ne dinlemek istersin?</h2>
+  <div class="oneri-cipler">
+    {% for s in ["Lofi", "Türkçe pop", "Rock", "Klasik müzik", "Jazz", "Çalışma müziği", "Rap", "Akustik"] %}
+    <a class="filtre" href="/ara?q={{ s | urlencode }}">{{ s }}</a>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="ozellikler">
+  <div class="ozellik"><div class="ozellik-ikon">🔗</div><h3>Playlist yapıştır</h3><p>YouTube playlist linkini yapıştır, şarkılar kapak ve süreyle sıralansın.</p></div>
+  <div class="ozellik"><div class="ozellik-ikon">🔍</div><h3>Ara ve dinle</h3><p>Şarkı veya sanatçı ara, uygulamadan çıkmadan çal.</p></div>
+  <div class="ozellik"><div class="ozellik-ikon">🔀</div><h3>Kesintisiz müzik</h3><p>Karıştır, tekrarla. Sayfa değişse de müzik durmaz.</p></div>
+</section>
 {% endblock %}
