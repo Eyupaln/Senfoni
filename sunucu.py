@@ -30,7 +30,7 @@ app.config["SESSION_COOKIE_SECURE"] = True  # Oturum çerezi sadece HTTPS'te gö
 app.config["TEMPLATES_AUTO_RELOAD"] = False  # Sunucuda şablonlar değişmez
 
 # Yayındaki sürümü uzaktan kontrol etmek için (dağıtımın gerçekten güncellendiğini anlarız)
-SURUM = "2026-12-06-indirme-3"
+SURUM = "2026-12-06-indirme-4"
 
 
 @app.route("/surum")

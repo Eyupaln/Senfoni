@@ -328,5 +328,7 @@ def klasor_ac():
         subprocess.Popen(["xdg-open", str(KLASOR)])
 
 
-# Uygulama açılır açılmaz işçiyi başlat; kuyruk boşsa bekler.
-_isciyi_baslat()
+# İşçi bilerek burada başlatılmıyor: ilk indirme isteğinde (ekle içinde) başlar.
+# Gunicorn uygulamayı ana süreçte yükleyip fork ederse, import sırasında başlayan
+# thread'in tuttuğu kuyruk kilidi çocuk süreçte kilitli kalıyor ve indirmeler
+# sonsuza kadar "bekliyor" görünüyordu.
