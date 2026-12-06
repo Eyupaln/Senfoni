@@ -3,8 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#121212">
-  <title>{% block baslik %}MüzikApp{% endblock %}</title>
+  <meta name="theme-color" content="#121018">
+  <title>{% block baslik %}Senfoni{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Slab:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='ikon.svg') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='ikon.svg') }}">
@@ -12,9 +15,10 @@
 </head>
 <body>
   <header class="ust-bar">
-    <a href="/" class="logo">MüzikApp</a>
+    <a href="/" class="logo"><img src="{{ url_for('static', filename='tasarim/logo-s.svg') }}" alt="">Senfoni</a>
     <form action="/ara" method="get" class="arama-kutusu">
-      <input type="search" name="q" placeholder="Şarkı, sanatçı ara..." value="{{ sorgu or '' }}">
+      <input type="search" name="q" placeholder="Şarkı, sanatçı ara..." value="{{ sorgu or '' }}" aria-label="Ara">
+      <button type="button" class="arama-temizle" title="Temizle" aria-label="Aramayı temizle"></button>
     </form>
     <nav class="hesap">
       <a href="/indirmeler" class="indirmeler-link">İndirmeler</a>
@@ -22,7 +26,7 @@
         <a href="/playlistlerim" class="playlistlerim-link">Playlistlerim</a>
         <a href="/cikis" class="cikis-link" data-tam>Çıkış</a>
       {% elif giris_ayarli %}
-        <a href="/giris" class="giris-butonu" data-tam>Google ile giriş</a>
+        <a href="/giris" class="giris-butonu" data-tam><img src="{{ url_for('static', filename='tasarim/google-giris.svg') }}" alt="Google ile giriş yap"></a>
       {% endif %}
     </nav>
   </header>
@@ -44,12 +48,16 @@
         </div>
       </div>
       <div class="butonlar">
-        <button id="karistir" class="kucuk" title="Karıştır: kapalı" aria-pressed="false">🔀</button>
-        <button id="onceki" title="Önceki">⏮</button>
-        <button id="oynat" title="Oynat / Duraklat">▶</button>
-        <button id="sonraki" title="Sonraki">⏭</button>
-        <button id="tekrarla" class="kucuk" title="Tekrarla: kapalı">🔁</button>
-        <button id="buyut" class="kucuk" title="Videoyu büyüt / küçült">⛶</button>
+        <button id="karistir" class="kucuk" title="Karıştır: kapalı" aria-label="Karıştır" aria-pressed="false"></button>
+        <button id="onceki" title="Önceki" aria-label="Önceki"></button>
+        <button id="oynat" title="Oynat / Duraklat" aria-label="Oynat / Duraklat"></button>
+        <button id="sonraki" title="Sonraki" aria-label="Sonraki"></button>
+        <button id="tekrarla" class="kucuk" title="Tekrarla: kapalı" aria-label="Tekrarla"></button>
+        <button id="buyut" class="kucuk" title="Videoyu büyüt / küçült" aria-label="Videoyu büyüt"></button>
+        <div class="ses">
+          <button id="ses-dugme" class="ses-dugme" title="Sesi kapat" aria-label="Sesi kapat / aç"></button>
+          <input id="ses-seviye" type="range" min="0" max="100" value="100" aria-label="Ses seviyesi">
+        </div>
       </div>
     </div>
   </div>

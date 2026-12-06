@@ -1,12 +1,12 @@
 {
-  "name": "MüzikApp",
-  "short_name": "MüzikApp",
+  "name": "Senfoni",
+  "short_name": "Senfoni",
   "description": "YouTube playlistlerini dinle ve izle",
   "lang": "tr",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#121212",
-  "theme_color": "#121212",
+  "background_color": "#121018",
+  "theme_color": "#121018",
   "icons": [
     { "src": "/static/ikon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]

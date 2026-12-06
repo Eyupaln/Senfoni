@@ -1,4 +1,4 @@
-// MüzikApp oynatıcısı
+// Senfoni oynatıcısı
 // - YouTube'un resmi IFrame oynatıcısını kullanır
 // - Sayfa değişince müzik durmasın diye sayfaları fetch ile yükler (sadece <main> değişir)
 
@@ -28,13 +28,15 @@ window.onYouTubeIframeAPIReady = () => {
     events: {
       onReady: () => {
         hazir = true;
+        sesUygula();
         if (bekleyenSira !== null) cal(bekleyenSira);
       },
       onStateChange: (e) => {
         if (e.data === YT.PlayerState.ENDED) sarkiBitti();
         const caliyor = e.data === YT.PlayerState.PLAYING;
         if (caliyor) dogrudanTiklandi = false;
-        oynatBtn.textContent = caliyor ? "⏸" : "▶";
+        oynatBtn.classList.toggle("caliyor", caliyor); // İkon CSS'ten: oynat.svg / duraklat.svg
+        document.body.classList.toggle("muzik-caliyor", caliyor); // Ekolayzır animasyonu
         if ("mediaSession" in navigator) navigator.mediaSession.playbackState = caliyor ? "playing" : "paused";
       },
       onError: oynatmaHatasi,
@@ -112,7 +114,7 @@ function cal(i) {
   el("calan-baslik").textContent = s.baslik;
   el("calan-kanal").textContent = s.kanal;
   el("calan-kapak").src = s.kapak;
-  document.title = `${s.baslik} · MüzikApp`;
+  document.title = `${s.baslik} · Senfoni`;
   vurgula();
   kilitEkrani(s);
 }
@@ -237,7 +239,7 @@ function oynaticiAraclariniGuncelle() {
   k.title = `Karıştır: ${karistirAcik ? "açık" : "kapalı"}`;
 
   t.classList.toggle("aktif", tekrarModu !== "kapali");
-  t.textContent = tekrarModu === "tek" ? "🔂" : "🔁";
+  t.classList.toggle("tek", tekrarModu === "tek"); // Tek şarkı tekrarında ikonda "1" görünür
   t.title = { kapali: "Tekrarla: kapalı", hepsi: "Tekrarla: tüm liste", tek: "Tekrarla: bu şarkı" }[tekrarModu];
 }
 
@@ -418,6 +420,51 @@ document.addEventListener("submit", (e) => {
 });
 
 window.addEventListener("popstate", () => sayfaYukle(location.href, false));
+
+// ---------- Ses ----------
+let sesSeviyesi = Number(localStorage.getItem("ses") ?? 100);
+let sesKapali = localStorage.getItem("sesKapali") === "1";
+
+function sesGoster() {
+  const dugme = el("ses-dugme");
+  const cubuk = el("ses-seviye");
+  if (!dugme || !cubuk) return;
+  const gorunen = sesKapali ? 0 : sesSeviyesi;
+  cubuk.value = gorunen;
+  cubuk.style.setProperty("--dolu", gorunen + "%");
+  dugme.classList.toggle("sessiz", gorunen === 0);
+  dugme.title = gorunen === 0 ? "Sesi aç" : "Sesi kapat";
+}
+
+function sesUygula() {
+  sesGoster();
+  if (!hazir) return;
+  player.setVolume(sesSeviyesi);
+  if (sesKapali || sesSeviyesi === 0) player.mute(); else player.unMute();
+}
+
+el("ses-seviye")?.addEventListener("input", (e) => {
+  sesSeviyesi = Number(e.target.value);
+  sesKapali = false;
+  localStorage.setItem("ses", sesSeviyesi);
+  localStorage.setItem("sesKapali", "0");
+  sesUygula();
+});
+
+el("ses-dugme")?.addEventListener("click", () => {
+  if (sesSeviyesi === 0) { sesSeviyesi = 50; sesKapali = false; } else sesKapali = !sesKapali;
+  localStorage.setItem("ses", sesSeviyesi);
+  localStorage.setItem("sesKapali", sesKapali ? "1" : "0");
+  sesUygula();
+});
+sesGoster();
+
+// ---------- Arama kutusu: temizle butonu ----------
+document.querySelector(".arama-temizle")?.addEventListener("click", () => {
+  const kutu = document.querySelector(".arama-kutusu input");
+  kutu.value = "";
+  kutu.focus();
+});
 
 // ---------- Sayfa yükleme (müzik durmadan) ----------
 async function sayfaYukle(url, gecmiseEkle = true) {

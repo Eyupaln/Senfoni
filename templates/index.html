@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block icerik %}
 <section class="karsilama">
+  <img class="karsilama-logo" src="{{ url_for('static', filename='tasarim/logo-koyu-zemin.svg') }}" alt="Senfoni">
   <h1>Playlistini getir</h1>
   <p>YouTube veya YouTube Music'teki playlistinin linkini yapıştır.</p>
   <form action="/playlist" method="get" class="playlist-formu">
@@ -11,7 +12,8 @@
   <p class="veya"><a href="/playlistlerim">Kendi playlistlerine git →</a></p>
   {% elif giris_ayarli %}
   <p class="veya">ya da</p>
-  <a href="/giris" class="giris-butonu buyuk" data-tam>Google ile giriş yap, playlistlerin otomatik gelsin</a>
+  <a href="/giris" class="giris-butonu buyuk" data-tam title="Google ile giriş yap, playlistlerin otomatik gelsin"><img src="{{ url_for('static', filename='tasarim/google-giris.svg') }}" alt="Google ile giriş yap"></a>
+  <p class="ipucu-alt">Giriş yapınca playlistlerin otomatik gelir.</p>
   {% endif %}
 </section>
 {% endblock %}
