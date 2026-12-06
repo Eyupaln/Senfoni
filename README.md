@@ -2,7 +2,7 @@
 
 YouTube playlistlerini tek yerde listeleyen, dinleten ve izleten; bilgisayarda ve telefonda çalışan bir Python (Flask) web uygulaması.
 
-> **Neden yaptım?** Google hesabımdaki YouTube playlistlerini düzenli bir listede görüp hem dinleyebileceğim hem de videosunu izleyebileceğim, telefonda ve bilgisayarda aynı şekilde çalışan bir uygulama bulamadım. O yüzden kendim yaptım.
+> **Neden yaptım?** Google hesabımdaki YouTube playlistlerini düzenli bir listede görüp hem dinleyebileceğim hem de videosunu izleyebileceğim aynı zamanda da indirebilieceğim , telefonda ve bilgisayarda aynı şekilde çalışan bir uygulama bulamadım. O yüzden kendim yaptım.
 
 ---
 
