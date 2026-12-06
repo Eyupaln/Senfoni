@@ -26,3 +26,11 @@ from app import app  # noqa: E402  (ortam değişkeni app'ten önce ayarlanmalı
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 app.config["SESSION_COOKIE_SECURE"] = True  # Oturum çerezi sadece HTTPS'te gönderilsin
 app.config["TEMPLATES_AUTO_RELOAD"] = False  # Sunucuda şablonlar değişmez
+
+# Yayındaki sürümü uzaktan kontrol etmek için (dağıtımın gerçekten güncellendiğini anlarız)
+SURUM = "2026-12-06-indirme-2"
+
+
+@app.route("/surum")
+def surum():
+    return {"surum": SURUM, "pid": os.getpid()}

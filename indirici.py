@@ -61,6 +61,7 @@ _kilit = threading.Lock()
 _kuyruk = queue.Queue()
 _isler = {}  # video_id -> iş sözlüğü
 _isci = None
+_isci_pid = None  # işçi thread'inin başlatıldığı süreç
 
 
 class _Sessiz:
@@ -208,10 +209,15 @@ def _isci_calistir():
 
 
 def _isciyi_baslat():
-    global _isci
-    if _isci and _isci.is_alive():
+    global _isci, _isci_pid
+    pid = os.getpid()
+    # Gunicorn gibi sunucularda uygulama ana süreçte yüklenip fork edilebilir.
+    # Fork edilen çocukta eski Thread nesnesi "yaşıyor" görünür ama gerçekte
+    # çalışmaz; bu yüzden süreç kimliğini de kontrol ediyoruz.
+    if _isci is not None and _isci_pid == pid and _isci.is_alive():
         return
     _isci = threading.Thread(target=_isci_calistir, name="muzik-indirici", daemon=True)
+    _isci_pid = pid
     _isci.start()
 
 
