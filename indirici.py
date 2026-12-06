@@ -260,6 +260,9 @@ def ekle(video_id, baslik="", kanal=""):
             "bitti": None,
         }
         _isler[video_id] = is_
+    # Gunicorn gibi sunucularda işçi thread'i fork'tan sonra başlamamış olabilir;
+    # her eklemede gerekirse yeniden başlat (zaten çalışıyorsa hiçbir şey yapmaz).
+    _isciyi_baslat()
     _kuyruk.put(video_id)
     return dict(is_)
 
