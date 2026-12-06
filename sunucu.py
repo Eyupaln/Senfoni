@@ -30,7 +30,7 @@ app.config["SESSION_COOKIE_SECURE"] = True  # Oturum çerezi sadece HTTPS'te gö
 app.config["TEMPLATES_AUTO_RELOAD"] = False  # Sunucuda şablonlar değişmez
 
 # Yayındaki sürümü uzaktan kontrol etmek için (dağıtımın gerçekten güncellendiğini anlarız)
-SURUM = "2026-12-06-indirme-4"
+SURUM = "2026-12-06-indirme-5"
 
 
 @app.route("/surum")
@@ -42,6 +42,32 @@ def surum():
 def pid_basligi(cevap):
     cevap.headers["X-Pid"] = str(os.getpid())
     return cevap
+
+
+@app.route("/tani/yt")
+def tani_yt():
+    """Geçici teşhis: YouTube istemcilerini tek tek dener (dosya indirmez)."""
+    import yt_dlp
+
+    denemeler = [
+        ("varsayilan", None),
+        ("tv", ["tv"]),
+        ("android_vr", ["android_vr"]),
+        ("web_embedded", ["web_embedded"]),
+        ("ios", ["ios"]),
+    ]
+    sonuc = {"surum": yt_dlp.version.__version__}
+    for ad, istemciler in denemeler:
+        secenekler = {"quiet": True, "no_warnings": True, "skip_download": True, "socket_timeout": 15}
+        if istemciler:
+            secenekler["extractor_args"] = {"youtube": {"player_client": istemciler}}
+        try:
+            with yt_dlp.YoutubeDL(secenekler) as ydl:
+                bilgi = ydl.extract_info("https://www.youtube.com/watch?v=jNQXAC9IVRw", download=False)
+            sonuc[ad] = "OK: " + (bilgi.get("title") or "")
+        except Exception as hata:  # noqa: BLE001 - teşhis için hepsi yakalanır
+            sonuc[ad] = "HATA: " + str(hata)[:260]
+    return sonuc
 
 
 @app.route("/tani")

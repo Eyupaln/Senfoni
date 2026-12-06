@@ -12,4 +12,4 @@ karşılanabilir.
 workers = 1
 worker_class = "gthread"
 threads = 8
-timeout = 120
+timeout = 240
