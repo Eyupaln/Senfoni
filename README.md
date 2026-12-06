@@ -1,0 +1,31 @@
+# Senfoni (Tauri v2)
+
+Senfoni müzik uygulamasının Rust + Tauri v2 masaüstü sürümü. Flask sürümü (`..\MuzikApp`) değiştirilmedi.
+
+## Çalıştırma
+- Kurulum paketi: `src-tauri\target\release\bundle\nsis\Senfoni_0.1.0_x64-setup.exe`
+- Doğrudan: `src-tauri\target\release\senfoni.exe` (yanında `yt-dlp.exe` ve `ffmpeg.exe` olmalı)
+- Geliştirme: `npm run dev` · Derleme: `npm run build` (6 GB RAM'de `$env:CARGO_BUILD_JOBS="2"` önerilir)
+
+## Anahtarlar
+Kaynak koda yazılmaz. Çalışma anında sırayla `senfoni.exe` yanındaki `.env`, sonra `%APPDATA%\Senfoni\.env`
+okunur (`YOUTUBE_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, isteğe bağlı `INDIRME_KLASORU`).
+Google token'ı `%APPDATA%\Senfoni\token.json` içinde tutulur.
+
+## Google ile giriş
+Sistem tarayıcısı açılır, dönüş `http://127.0.0.1:5001/oauth2callback` (meşgulse `:5000`) ile yakalanır.
+OAuth istemcisi "Web application" türündeyse bu iki adres Google Cloud Console'da yetkili yönlendirme
+URI'si olarak eklenmelidir; "Desktop app" türünde gerekmez.
+
+## Yapı
+- `src\` — arayüz (düz HTML/CSS/JS, hash yönlendirme). Komut sözleşmesi: `API.md`
+- `src-tauri\src\ayarlar.rs` — .env, klasörler, HTTP istemcisi, sidecar yolları
+- `src-tauri\src\youtube.rs` — YouTube Data API v3 (arama, playlist, LL, paralel ayrıntı, önbellek)
+- `src-tauri\src\oauth.rs` — Google OAuth 2.0 (PKCE, loopback, otomatik yenileme)
+- `src-tauri\src\indirici.rs` — yt-dlp + ffmpeg indirme kuyruğu (MP3 192 kbps, duraklat/devam/iptal)
+- `src-tauri\binaries\` — `yt-dlp-x86_64-pc-windows-msvc.exe`, `ffmpeg-x86_64-pc-windows-msvc.exe` (git'e girmez;
+  derlemeden önce `winget install yt-dlp.yt-dlp` ve `winget install Gyan.FFmpeg` ile kurup bu adlarla buraya kopyalayın)
+
+## Sürümler
+- v1.0.0 — Python/Flask sürümü (depoda `main` dalı)
+- v2.0.0 — Rust + Tauri v2 masaüstü sürümü (depoda `tauri` dalı)

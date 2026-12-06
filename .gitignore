@@ -1,0 +1,14 @@
+node_modules/
+src-tauri/target/
+target/
+src-tauri/gen/
+src-tauri/binaries/*.exe
+.env
+*.log
+
+# Yerel indirilen medya
+*.mp3
+*.m4a
+*.webm
+*.part
+*.ytdl
