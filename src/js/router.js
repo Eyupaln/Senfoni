@@ -20,6 +20,7 @@ function sarkiListesiHTML(sarkilar) {
         <div class="sarki-kanal">${esc(s.kanal)}</div>
       </div>
       ${s.lisans_cc ? '<span class="rozet-cc" title="Creative Commons lisanslı: indirilebilir">CC</span>' : ""}
+      <button type="button" class="satir-begen" data-satir-begen title="Beğenilenlere ekle" aria-label="Beğen">♥</button>
       <button type="button" class="indir-butonu" data-indir ${ortak} title="Bilgisayara indir">⬇</button>
       <span class="sure">${esc(s.sure)}</span>
     </li>`;
@@ -88,11 +89,8 @@ function sarkiListesiHTML(sarkilar) {
   }
 
   function anaGirisHTML() {
-    if (girisDurumu.girisli) return `<p class="veya"><a href="#/playlistlerim">Kendi playlistlerine git →</a></p>`;
-    if (girisDurumu.ayarli) {
-      return `<p class="veya">ya da</p>${googleDugmesi(true)}
-        <p class="ipucu-alt">Giriş yapınca playlistlerin otomatik gelir.</p>`;
-    }
+    if (girisDurumu.girisli) return `<a class="karsilama-link" href="#/playlistlerim">Playlistlerim →</a>`;
+    if (girisDurumu.ayarli) return googleDugmesi(false);
     return "";
   }
 
@@ -171,15 +169,17 @@ function sarkiListesiHTML(sarkilar) {
     return {
       baslik: "",
       html: `
-<section class="karsilama">
-  <img class="karsilama-logo" src="tasarim/logo-koyu-zemin.svg" alt="Senfoni">
-  <h1>Playlistini getir</h1>
-  <p>YouTube veya YouTube Music'teki playlistinin linkini yapıştır.</p>
+<section class="karsilama kompakt">
+  <img class="karsilama-logo" src="tasarim/logo-s.svg" alt="">
+  <div class="karsilama-yazi">
+    <h1>Playlistini getir</h1>
+    <p>YouTube veya YouTube Music playlist linkini yapıştır.</p>
+  </div>
   <form class="playlist-formu" data-playlist-formu>
     <input type="text" name="url" placeholder="https://www.youtube.com/playlist?list=..." required>
     <button type="submit">Aç</button>
   </form>
-  <div data-ana-giris>${anaGirisHTML()}</div>
+  <div class="karsilama-giris" data-ana-giris>${anaGirisHTML()}</div>
 </section>
 
 <section id="ana-kutuphanem" class="ana-gecmis kutuphanem">

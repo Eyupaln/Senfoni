@@ -62,6 +62,32 @@
   });
   document.getElementById("begen")?.addEventListener("click", () => begeniDegistir(calan));
 
+  // Şarkı satırındaki hızlı ♥ (üzerine gelince görünür)
+  function satirBegenleriniGuncelle() {
+    const ids = new Set(oku().begenilenler.map((b) => b.id));
+    document.querySelectorAll("main .sarki").forEach((li) => {
+      const d = li.querySelector("[data-satir-begen]");
+      if (!d) return;
+      const aktif = ids.has(li.dataset.id);
+      if (d.classList.contains("aktif") === aktif) return;
+      d.classList.toggle("aktif", aktif);
+      d.setAttribute("aria-pressed", String(aktif));
+      d.title = aktif ? "Beğenilenlerden çıkar" : "Beğenilenlere ekle";
+    });
+  }
+  document.addEventListener("click", (e) => {
+    const d = e.target.closest("main [data-satir-begen]");
+    if (!d) return;
+    const li = d.closest(".sarki");
+    if (li) begeniDegistir({ ...li.dataset });
+  });
+  // Listeler sonradan çizildiğinde (arama, geçmiş) kalpleri işaretle
+  let begeniKare = 0;
+  new MutationObserver(() => {
+    cancelAnimationFrame(begeniKare);
+    begeniKare = requestAnimationFrame(satirBegenleriniGuncelle);
+  }).observe(document.getElementById("icerik") || document.body, { childList: true, subtree: true });
+
   // ---------- Kayıtlı playlistler ----------
   const listedeMi = (id) => oku().listeler.some((l) => l.id === id);
 
@@ -340,6 +366,7 @@
 
   function hepsiniGuncelle() {
     begenDugmesiniGuncelle();
+    satirBegenleriniGuncelle();
     ekleDugmeleriniGuncelle();
     anaSayfayiCiz();
     begenilenlerSayfasiniCiz();

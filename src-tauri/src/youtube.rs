@@ -243,6 +243,52 @@ fn sarki_olustur(video_id: &str, snippet: &Value, ayrinti: &HashMap<String, Ayri
     }
 }
 
+/// HTML karakter kodlarını çözer ("90&#39;s" -> "90's"). YouTube'un search uç noktası
+/// başlık ve kanal adlarını bu şekilde kodlanmış gönderir; playlist uçları göndermez.
+fn html_coz(metin: &str) -> String {
+    if !metin.contains('&') {
+        return metin.to_string();
+    }
+    let mut sonuc = String::with_capacity(metin.len());
+    let mut kalan = metin;
+    while let Some(i) = kalan.find('&') {
+        sonuc.push_str(&kalan[..i]);
+        kalan = &kalan[i..];
+        // En uzun kod "&#x10FFFF;" gibi; noktalı virgülü yakın çevrede ara
+        let cozulen = kalan[1..].find(';').filter(|&j| j <= 10).and_then(|j| {
+            let ad = &kalan[1..=j];
+            let karakter = match ad {
+                "amp" => Some('&'),
+                "lt" => Some('<'),
+                "gt" => Some('>'),
+                "quot" => Some('"'),
+                "apos" => Some('\''),
+                "nbsp" => Some('\u{a0}'),
+                _ => ad
+                    .strip_prefix("#x")
+                    .or_else(|| ad.strip_prefix("#X"))
+                    .and_then(|h| u32::from_str_radix(h, 16).ok())
+                    .or_else(|| ad.strip_prefix('#').and_then(|d| d.parse().ok()))
+                    .and_then(char::from_u32),
+            }?;
+            Some((karakter, j + 2))
+        });
+        match cozulen {
+            Some((k, uzunluk)) => {
+                sonuc.push(k);
+                kalan = &kalan[uzunluk..];
+            }
+            None => {
+                // Tanınmayan kod: olduğu gibi bırak
+                sonuc.push('&');
+                kalan = &kalan[1..];
+            }
+        }
+    }
+    sonuc.push_str(kalan);
+    sonuc
+}
+
 /// Tek bir (en fazla 50'lik) grubun ayrıntıları.
 async fn ayrinti_grubu(grup: Vec<String>, token: Option<String>) -> Result<Vec<(String, Ayrinti)>, String> {
     let veri = istek(
@@ -332,7 +378,16 @@ pub async fn ara(
     let ayrinti = video_ayrintilari(&idler, None).await?;
 
     let sonuc = AramaSonucu {
-        sarkilar: ham.iter().map(|(v, s)| sarki_olustur(v, s, &ayrinti)).collect(),
+        sarkilar: ham
+            .iter()
+            .map(|(v, s)| {
+                let mut sarki = sarki_olustur(v, s, &ayrinti);
+                // Arama cevabındaki "&#39;" gibi kodları gerçek karakterlere çevir
+                sarki.baslik = html_coz(&sarki.baslik);
+                sarki.kanal = html_coz(&sarki.kanal);
+                sarki
+            })
+            .collect(),
         sonraki_sayfa: veri["nextPageToken"].as_str().map(String::from),
         onceki_sayfa: veri["prevPageToken"].as_str().map(String::from),
     };
@@ -530,6 +585,18 @@ mod testler {
         );
         assert_eq!(playlist_id_bul("LL").as_deref(), Some("LL"));
         assert_eq!(playlist_id_bul("kisa"), None);
+    }
+
+    #[test]
+    fn html_kodlari() {
+        assert_eq!(html_coz("90&#39;s Chill Lofi"), "90's Chill Lofi");
+        assert_eq!(html_coz("Rock &amp; Roll &quot;Live&quot;"), "Rock & Roll \"Live\"");
+        assert_eq!(html_coz("a &lt;b&gt; &#x27;c&#x27; &#8211; d"), "a <b> 'c' – d");
+        assert_eq!(html_coz("Türkçe başlık"), "Türkçe başlık");
+        // Tanınmayan / yarım kodlar olduğu gibi kalır
+        assert_eq!(html_coz("R&B &unknown; & tek"), "R&B &unknown; & tek");
+        assert_eq!(html_coz("son &amp"), "son &amp");
+        assert_eq!(html_coz("&#1114112;"), "&#1114112;");
     }
 
     /// Gerçek API ile dener (kota harcar): cargo test --lib youtube -- --ignored --nocapture

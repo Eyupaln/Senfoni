@@ -24,7 +24,10 @@ body {
   background: var(--arka);
   color: var(--yazi);
   font-family: var(--yazi-tipi);
-  padding-bottom: 300px; /* oynatıcı barı ve üstündeki video kutusu içeriği örtmesin */
+  /* Üstte hafif mor parıltı (ambient glow); sayfayla birlikte kayar */
+  background:
+    radial-gradient(1200px 560px at 50% -220px, rgba(101, 70, 232, .26), rgba(101, 70, 232, .08) 45%, transparent 75%) no-repeat,
+    var(--arka);
 }
 h1, h2, h3, .logo, button, .filtre, .giris-yazi { font-family: var(--yazi-tipi-baslik); }
 body.yukleniyor main { opacity: .5; pointer-events: none; transition: opacity .2s; }
@@ -44,7 +47,8 @@ body.yukleniyor::before {
 }
 a { color: inherit; }
 button { cursor: pointer; }
-main { max-width: 980px; margin: 0 auto; padding: 20px 16px; }
+/* Alt boşluk: son satır oynatıcı barının altında kesilmesin */
+main { max-width: 980px; margin: 0 auto; padding: 20px 16px 110px; }
 ::selection { background: var(--vurgu); color: #fff; }
 
 /* ---------- Üst bar ---------- */
@@ -761,3 +765,91 @@ body.muzik-caliyor .sarki.caliyor .sira { animation: ekolayzir .9s steps(1) infi
 
 /* Playlist kapağı yoksa yer tutucu */
 .playlist-baslik .begenilenler-kapak { flex-shrink: 0; }
+
+/* =====================================================================
+   Modern düzen
+   ===================================================================== */
+
+/* ---------- Yüzen video: sağ altta, barın hemen üstünde ---------- */
+.video-kutusu { left: auto; right: 16px; transition: width .2s ease, height .2s ease; }
+/* Küçült: YouTube kuralı gereği tamamen gizlenmez, en küçük izinli boyut 200x200 */
+.oynatici.video-mini:not(.buyuk) .video-kutusu { width: 200px; height: 200px; }
+.video-gizle {
+  position: absolute; right: 16px; bottom: calc(100% + 214px);
+  height: 26px; padding: 0 12px;
+  border: 1px solid var(--cizgi); border-radius: 8px;
+  background: rgba(29, 26, 38, .94); color: var(--soluk);
+  font: 600 12px var(--yazi-tipi);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+  transition: color .15s, border-color .15s, background .15s;
+}
+.video-gizle:hover { color: var(--yazi); border-color: var(--vurgu); background: var(--yuzey-2); }
+.oynatici.gizli .video-gizle,
+.oynatici.yerel-mod .video-gizle,
+.oynatici.buyuk .video-gizle { display: none; }
+/* Video görünürken sayfanın sonu yüzen videonun altında kalmasın */
+body:has(.oynatici:not(.gizli):not(.yerel-mod):not(.buyuk)) main { padding-bottom: 340px; }
+
+/* ---------- Kompakt karşılama: tek satırlık ince kart ---------- */
+.karsilama.kompakt {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  text-align: left;
+  margin: 4px 0 28px; padding: 14px 18px;
+  border: 1px solid rgba(101, 70, 232, .28); border-radius: 8px;
+  background: linear-gradient(120deg, rgba(101, 70, 232, .14), rgba(29, 26, 38, .7));
+}
+.karsilama.kompakt .karsilama-logo { width: 40px; height: 40px; margin: 0; flex-shrink: 0; }
+.karsilama.kompakt .karsilama-yazi { min-width: 180px; }
+.karsilama.kompakt h1 { font-size: 18px; margin: 0; }
+.karsilama.kompakt p { margin: 2px 0 0; font-size: 13px; }
+.karsilama.kompakt .playlist-formu { flex: 1 1 320px; max-width: none; margin: 0; }
+.karsilama.kompakt .playlist-formu input { height: 38px; }
+.karsilama.kompakt .playlist-formu button { height: 38px; }
+.karsilama-giris:empty { display: none; }
+.karsilama-giris .giris-butonu img { height: 34px; }
+.karsilama-link { color: var(--vurgu-acik); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.karsilama-link:hover { text-decoration: underline; }
+
+/* ---------- Şarkı satırı: süre sağda, hover'da ♥ / ↓ ---------- */
+.sarki { border-radius: 8px; transition: background .15s ease; }
+.sarki .sure {
+  width: 56px; flex-shrink: 0; margin-left: 2px;
+  text-align: right; font-variant-numeric: tabular-nums;
+}
+.satir-begen {
+  width: 34px; height: 34px; flex-shrink: 0;
+  display: grid; place-items: center;
+  border: 0; border-radius: 8px; background: transparent;
+  color: var(--soluk); font-size: 16px; line-height: 1;
+  transition: opacity .15s ease, color .15s ease, background .15s ease, transform .1s;
+}
+.satir-begen:hover { background: var(--yuzey-2); color: var(--yazi); }
+.satir-begen:active { transform: scale(.88); }
+.satir-begen.aktif { color: var(--vurgu-acik); }
+.indir-butonu { border-radius: 8px; transition: opacity .15s ease, color .15s ease, background .15s ease; }
+.indir-butonu:hover { background: var(--yuzey-2); }
+/* Fareli cihazlarda ikonlar üzerine gelince belirir; beğenilmiş / inen / inmiş olanlar hep görünür */
+@media (hover: hover) {
+  .sarki .satir-begen:not(.aktif),
+  .sarki .indir-butonu:not([data-durum]) { opacity: 0; }
+  .sarki:hover .satir-begen, .sarki:focus-within .satir-begen,
+  .sarki:hover .indir-butonu, .sarki:focus-within .indir-butonu { opacity: 1; }
+}
+
+/* ---------- Kartlar ve butonlar: 8px köşe, yumuşak hover ---------- */
+.kutuphane-karti { border-radius: 8px; transition: background .2s ease, transform .2s ease, box-shadow .2s ease; }
+.kutuphane-karti:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(0, 0, 0, .35); }
+.kutuphane-gorsel { border-radius: 8px 0 0 8px; }
+.playlist-karti, .ozellik, .hata-kutusu { border-radius: 8px; }
+.playlist-karti { transition: background .2s ease, transform .2s ease, box-shadow .2s ease; }
+.playlist-karti:hover { box-shadow: 0 8px 22px rgba(0, 0, 0, .35); }
+.playlist-formu button, .tumunu-cal, .arac-buton, .filtre, .oneri-cipler .filtre,
+.kutuphane-ekle, .indirmeler-arac button, .geri-dugme { border-radius: 8px; }
+.playlist-formu button, .tumunu-cal, .arac-buton, .filtre {
+  transition: background .2s ease, transform .1s ease, box-shadow .2s ease;
+}
+.playlist-formu button:hover, .tumunu-cal:hover, .arac-buton:hover:not(:disabled) {
+  box-shadow: 0 6px 18px rgba(101, 70, 232, .35);
+}
+.filtre:hover { background: var(--vurgu-koyu); }
+.playlist-formu input { border-radius: 8px; }

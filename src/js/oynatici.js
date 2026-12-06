@@ -301,11 +301,19 @@ function sarkiSatiriOlustur(s, index) {
   indirBtn.title = "Bilgisayara indir";
   indirBtn.textContent = "⬇";
 
+  const begenBtn = document.createElement("button");
+  begenBtn.type = "button";
+  begenBtn.className = "satir-begen";
+  begenBtn.dataset.satirBegen = "";
+  begenBtn.title = "Beğenilenlere ekle";
+  begenBtn.setAttribute("aria-label", "Beğen");
+  begenBtn.textContent = "♥";
+
   const sureSpan = document.createElement("span");
   sureSpan.className = "sure";
   sureSpan.textContent = s.sure || "";
 
-  li.append(secLabel, siraSpan, img, bilgi, indirBtn, sureSpan);
+  li.append(secLabel, siraSpan, img, bilgi, begenBtn, indirBtn, sureSpan);
   return li;
 }
 
@@ -615,6 +623,18 @@ el("buyut").onclick = () => {
   const buyuk = oynaticiKutu.classList.toggle("buyuk");
   el("buyut").setAttribute("aria-label", buyuk ? "Videoyu küçült" : "Videoyu büyüt");
 };
+// Video "Küçült / Göster": YouTube kuralı gereği oynatıcı tamamen gizlenemez,
+// küçültülünce izin verilen en küçük boyuta (200x200) iner; ses çalmaya devam eder.
+function videoMiniAyarla(mini) {
+  const d = el("video-gizle");
+  oynaticiKutu.classList.toggle("video-mini", mini);
+  d.textContent = mini ? "Göster" : "Küçült";
+  d.title = mini ? "Videoyu normal boyutta göster" : "Videoyu küçült (ses çalmaya devam eder)";
+  d.setAttribute("aria-pressed", String(mini));
+  localStorage.setItem("videoMini", mini ? "1" : "0");
+}
+el("video-gizle").onclick = () => videoMiniAyarla(!oynaticiKutu.classList.contains("video-mini"));
+videoMiniAyarla(localStorage.getItem("videoMini") === "1");
 el("karistir").onclick = karistirDegistir;
 el("tekrarla").onclick = tekrarDegistir;
 oynaticiAraclariniGuncelle();
