@@ -1,0 +1,6 @@
+# İnternetteki sunucu (Render) için paketler.
+# Bilgisayarda çalıştırmak için requirements.txt kullanılır.
+flask
+requests
+python-dotenv
+gunicorn

@@ -265,6 +265,39 @@ const calmaButonlariniSonraGuncelle = () => setTimeout(calmaButonlariniGuncelle,
 document.addEventListener("change", calmaButonlariniSonraGuncelle);
 window.addEventListener("sayfa-yuklendi", calmaButonlariniSonraGuncelle);
 
+// ---------- Yedek seçim modu ----------
+// "☑ Seç" modu normalde indirici.js'te yönetiliyor. O dosya yüklenmediğinde
+// (ör. internetteki sürümde) seçim modu burada çalışır; yüklüyse hiçbir şey yapmaz.
+const indiriciYuklu = () => typeof secimModuDegistir === "function";
+
+function satirSecimleriniBoya(bolum) {
+  bolum?.querySelectorAll("[data-sec]").forEach((k) => k.closest(".sarki")?.classList.toggle("secili", k.checked));
+}
+
+document.addEventListener("click", (e) => {
+  if (indiriciYuklu()) return;
+  const modBtn = e.target.closest("[data-secim-modu]");
+  if (!modBtn) return;
+  const bolum = modBtn.closest(".sarki-bolum");
+  const aktif = bolum.classList.toggle("secim-modu");
+  modBtn.classList.toggle("aktif", aktif);
+  modBtn.textContent = aktif ? "✕ Vazgeç" : "☑ Seç";
+  const kap = bolum.querySelector("[data-hepsini-sec-kap]");
+  if (kap) kap.hidden = !aktif;
+  if (!aktif) bolum.querySelectorAll("[data-sec], [data-hepsini-sec]").forEach((k) => { k.checked = false; });
+  satirSecimleriniBoya(bolum);
+  calmaButonlariniSonraGuncelle();
+});
+
+document.addEventListener("change", (e) => {
+  if (indiriciYuklu()) return;
+  const bolum = e.target.closest(".sarki-bolum");
+  if (e.target.matches("[data-hepsini-sec]")) {
+    bolum.querySelectorAll("[data-sec]").forEach((k) => { k.checked = e.target.checked; });
+  }
+  if (e.target.matches("[data-sec], [data-hepsini-sec]")) satirSecimleriniBoya(bolum);
+});
+
 // Küçük bilgi mesajı ("3 şarkı sıraya eklendi" gibi)
 let calmaBildirimZamani = null;
 // youtubeId verilirse mesajın yanına "YouTube'da aç" linki eklenir
