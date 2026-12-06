@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121212">
+  <title>{% block baslik %}MüzikApp{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='ikon.svg') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='ikon.svg') }}">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+</head>
+<body>
+  <header class="ust-bar">
+    <a href="/" class="logo">MüzikApp</a>
+    <form action="/ara" method="get" class="arama-kutusu">
+      <input type="search" name="q" placeholder="Şarkı, sanatçı ara..." value="{{ sorgu or '' }}">
+    </form>
+    <nav class="hesap">
+      <a href="/indirmeler" class="indirmeler-link">İndirmeler</a>
+      {% if girisli %}
+        <a href="/playlistlerim" class="playlistlerim-link">Playlistlerim</a>
+        <a href="/cikis" class="cikis-link" data-tam>Çıkış</a>
+      {% elif giris_ayarli %}
+        <a href="/giris" class="giris-butonu" data-tam>Google ile giriş</a>
+      {% endif %}
+    </nav>
+  </header>
+
+  <main>
+    {% if hata %}<div class="hata-kutusu">{{ hata }}</div>{% endif %}
+    {% block icerik %}{% endblock %}
+  </main>
+
+  <!-- Oynatıcı: sayfa değişse de müzik durmasın diye main'in dışında -->
+  <div id="oynatici" class="oynatici gizli">
+    <div class="video-kutusu"><div id="yt"></div></div>
+    <div class="kontroller">
+      <div class="calan-bilgi">
+        <img id="calan-kapak" alt="">
+        <div>
+          <div id="calan-baslik" class="calan-baslik"></div>
+          <div id="calan-kanal" class="calan-kanal"></div>
+        </div>
+      </div>
+      <div class="butonlar">
+        <button id="karistir" class="kucuk" title="Karıştır: kapalı" aria-pressed="false">🔀</button>
+        <button id="onceki" title="Önceki">⏮</button>
+        <button id="oynat" title="Oynat / Duraklat">▶</button>
+        <button id="sonraki" title="Sonraki">⏭</button>
+        <button id="tekrarla" class="kucuk" title="Tekrarla: kapalı">🔁</button>
+        <button id="buyut" class="kucuk" title="Videoyu büyüt / küçült">⛶</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='oynatici.js') }}"></script>
+  <script src="{{ url_for('static', filename='indirici.js') }}"></script>
+</body>
+</html>

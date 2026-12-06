@@ -1,0 +1,39 @@
+{% macro sarki_listesi(sarkilar) %}
+<div class="sarki-bolum">
+  {% if sarkilar %}
+  <div class="sarki-arac">
+    <div class="sarki-arac-sol">
+      <button type="button" class="arac-buton" data-secim-modu title="İndirmek için şarkı seç">☑ Seç</button>
+      <label class="hepsini-sec" data-hepsini-sec-kap hidden>
+        <input type="checkbox" data-hepsini-sec> Tümünü seç
+      </label>
+      <span class="secili-sayi" data-secili-sayi hidden></span>
+      <button type="button" class="arac-buton" data-secilileri-cal hidden>▶ Seçilileri çal</button>
+      <button type="button" class="arac-buton" data-siraya-ekle hidden>＋ Sıraya ekle</button>
+    </div>
+    <div class="sarki-arac-sag">
+      <button type="button" class="arac-buton" data-tumunu-indir>⬇ Tümünü indir ({{ sarkilar|length }})</button>
+      <button type="button" class="arac-buton birincil" data-secilenleri-indir disabled>⬇ Seçilenleri indir</button>
+    </div>
+  </div>
+  {% endif %}
+  <ol class="sarki-listesi">
+    {% for s in sarkilar %}
+    <li class="sarki" data-id="{{ s.id }}" data-baslik="{{ s.baslik }}" data-kanal="{{ s.kanal }}" data-kapak="{{ s.kapak }}"{% if not s.gomulebilir %} data-calinamaz{% endif %}>
+      <label class="sarki-sec" title="Seç">
+        <input type="checkbox" data-sec value="{{ s.id }}">
+      </label>
+      <span class="sira">{{ loop.index }}</span>
+      <img class="kapak" src="{{ s.kapak }}" alt="" loading="lazy">
+      <div class="sarki-bilgi">
+        <div class="sarki-baslik">{{ s.baslik }}</div>
+        <div class="sarki-kanal">{{ s.kanal }}</div>
+      </div>
+      {% if s.lisans_cc %}<span class="rozet-cc" title="Creative Commons lisanslı: indirilebilir">CC</span>{% endif %}
+      <button type="button" class="indir-butonu" data-indir data-id="{{ s.id }}" data-baslik="{{ s.baslik }}" data-kanal="{{ s.kanal }}" title="Cihaza indir">⬇</button>
+      <span class="sure">{{ s.sure }}</span>
+    </li>
+    {% endfor %}
+  </ol>
+</div>
+{% endmacro %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_sarki.html" import sarki_listesi %}
+{% block baslik %}{{ sorgu or 'Ara' }} · MüzikApp{% endblock %}
+{% block icerik %}
+<section class="arama-ust">
+  <h1>{% if sorgu %}"{{ sorgu }}" için sonuçlar{% else %}Ara{% endif %}</h1>
+  {% if sorgu %}
+  <div class="filtreler">
+    <a href="/ara?q={{ sorgu|urlencode }}" class="filtre {% if not sadece_cc %}aktif{% endif %}">Tümü</a>
+    <a href="/ara?q={{ sorgu|urlencode }}&cc=1" class="filtre {% if sadece_cc %}aktif{% endif %}">İndirilebilir (CC)</a>
+  </div>
+  {% endif %}
+</section>
+{% if sorgu and not sarkilar and not hata %}
+<p class="bos">Sonuç bulunamadı.</p>
+{% endif %}
+{{ sarki_listesi(sarkilar) }}
+{% endblock %}

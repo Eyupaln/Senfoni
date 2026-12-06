@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_sarki.html" import sarki_listesi %}
+{% block baslik %}{{ bilgi.baslik }} · MüzikApp{% endblock %}
+{% block icerik %}
+<section class="playlist-baslik">
+  <img src="{{ bilgi.kapak }}" alt="">
+  <div>
+    <div class="etiket">Playlist</div>
+    <h1>{{ bilgi.baslik }}</h1>
+    <div class="alt-bilgi">{{ bilgi.kanal }} · {{ sarkilar|length }} şarkı</div>
+    <div class="playlist-butonlar">
+      <button class="tumunu-cal" data-tumunu-cal>▶ Tümünü çal</button>
+      <button class="tumunu-indir" data-tumunu-indir>⬇ Tümünü indir</button>
+    </div>
+  </div>
+</section>
+{{ sarki_listesi(sarkilar) }}
+{% endblock %}

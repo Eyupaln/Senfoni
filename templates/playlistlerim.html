@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block baslik %}Playlistlerim · MüzikApp{% endblock %}
+{% block icerik %}
+<h1>Playlistlerim</h1>
+<div class="playlist-izgara">
+  {% for p in listeler %}
+  <a href="/playlist?url={{ p.id }}" class="playlist-karti {% if p.ozel %}begenilenler{% endif %}">
+    {% if p.kapak %}
+      <img src="{{ p.kapak }}" alt="" loading="lazy">
+    {% else %}
+      <div class="kapak-yok">♥</div>
+    {% endif %}
+    <div class="kart-baslik">{{ p.baslik }}</div>
+    <div class="kart-alt">{% if p.adet is not none %}{{ p.adet }} şarkı{% else %}Otomatik liste{% endif %}</div>
+  </a>
+  {% endfor %}
+</div>
+{% if listeler|length == 1 %}
+<p class="bos">Bu hesapta henüz kendi oluşturduğun bir playlist yok.</p>
+{% endif %}
+{% endblock %}

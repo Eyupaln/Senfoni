@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block icerik %}
+<section class="karsilama">
+  <h1>Playlistini getir</h1>
+  <p>YouTube veya YouTube Music'teki playlistinin linkini yapıştır.</p>
+  <form action="/playlist" method="get" class="playlist-formu">
+    <input type="text" name="url" placeholder="https://www.youtube.com/playlist?list=..." required>
+    <button type="submit">Aç</button>
+  </form>
+  {% if girisli %}
+  <p class="veya"><a href="/playlistlerim">Kendi playlistlerine git →</a></p>
+  {% elif giris_ayarli %}
+  <p class="veya">ya da</p>
+  <a href="/giris" class="giris-butonu buyuk" data-tam>Google ile giriş yap, playlistlerin otomatik gelsin</a>
+  {% endif %}
+</section>
+{% endblock %}

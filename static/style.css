@@ -1,0 +1,267 @@
+/* GEÇİCİ SADE TASARIM
+   Figma tasarımı gelince bu dosya baştan yazılacak.
+   Sınıf adları TASARIM.md'deki bileşen adlarıyla aynı. */
+
+:root {
+  --arka: #121212;
+  --yuzey: #1e1e1e;
+  --yazi: #f2f2f2;
+  --soluk: #9a9a9a;
+  --vurgu: #1db954;
+  --hata: #e5484d;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--arka);
+  color: var(--yazi);
+  font-family: system-ui, sans-serif;
+  padding-bottom: 300px; /* oynatıcının altında içerik kalmasın */
+}
+body.yukleniyor main { opacity: .5; pointer-events: none; transition: opacity .2s; }
+
+/* Yükleniyor çubuğu: sayfa gelene kadar en üstte kayan ince çizgi */
+body.yukleniyor::before {
+  content: "";
+  position: fixed; top: 0; left: 0; z-index: 100;
+  height: 3px; width: 40%;
+  background: var(--vurgu);
+  box-shadow: 0 0 8px var(--vurgu);
+  animation: yukleniyor-kay 1s ease-in-out infinite;
+}
+@keyframes yukleniyor-kay {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(250%); }
+}
+a { color: inherit; }
+button { cursor: pointer; }
+main { max-width: 960px; margin: 0 auto; padding: 16px; }
+
+/* Üst bar */
+.ust-bar { position: sticky; top: 0; z-index: 5; display: flex; gap: 12px; align-items: center; padding: 10px 16px; background: var(--arka); border-bottom: 1px solid #2a2a2a; }
+.logo { font-weight: 700; text-decoration: none; }
+.arama-kutusu { flex: 1; }
+.arama-kutusu input, .playlist-formu input { width: 100%; padding: 10px 14px; border-radius: 20px; border: 0; background: var(--yuzey); color: var(--yazi); font-size: 15px; }
+
+/* Hesap / giriş */
+.hesap { display: flex; gap: 12px; align-items: center; white-space: nowrap; font-size: 14px; }
+.hesap a { text-decoration: none; }
+.cikis-link { color: var(--soluk); }
+.giris-butonu { display: inline-block; padding: 8px 14px; border-radius: 20px; background: var(--yazi); color: #000; font-weight: 600; text-decoration: none; }
+.giris-butonu.buyuk { padding: 12px 20px; font-size: 15px; }
+.veya { color: var(--soluk); margin: 20px 0 12px; }
+
+/* Playlistlerim ızgarası */
+.playlist-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+.playlist-karti { display: block; padding: 10px; border-radius: 8px; background: var(--yuzey); text-decoration: none; }
+.playlist-karti:hover { background: #2a2a2a; }
+.playlist-karti img, .kapak-yok { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 6px; }
+.kapak-yok { display: grid; place-items: center; font-size: 40px; background: linear-gradient(135deg, #4b2bd1, #1db954); }
+.kart-baslik { margin-top: 8px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kart-alt { color: var(--soluk); font-size: 13px; }
+
+/* Ana sayfa */
+.karsilama { text-align: center; padding: 48px 0; }
+.playlist-formu { display: flex; gap: 8px; max-width: 560px; margin: 0 auto; }
+.playlist-formu button, .tumunu-cal { padding: 10px 20px; border: 0; border-radius: 20px; background: var(--vurgu); color: #000; font-weight: 600; }
+
+.hata-kutusu { background: #3a1517; border: 1px solid var(--hata); padding: 12px; border-radius: 8px; margin-bottom: 16px; }
+.bos { color: var(--soluk); }
+
+/* Playlist başlığı */
+.playlist-baslik { display: flex; gap: 16px; align-items: flex-end; margin-bottom: 16px; }
+.playlist-baslik img { width: 160px; aspect-ratio: 16/9; object-fit: cover; border-radius: 8px; }
+.playlist-baslik h1 { margin: 4px 0; }
+.etiket, .alt-bilgi { color: var(--soluk); font-size: 13px; }
+.playlist-butonlar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.tumunu-indir { padding: 10px 20px; border: 0; border-radius: 20px; background: var(--yuzey); color: var(--yazi); font-weight: 600; }
+.tumunu-indir:hover { background: #2a2a2a; }
+
+/* Arama */
+.filtreler { display: flex; gap: 8px; margin-bottom: 12px; }
+.filtre { padding: 6px 14px; border-radius: 16px; background: var(--yuzey); text-decoration: none; font-size: 14px; }
+.filtre.aktif { background: var(--yazi); color: #000; }
+
+/* Toplu indirme araç çubuğu */
+.sarki-arac { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; }
+.sarki-arac-sol, .sarki-arac-sag { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.arac-buton { padding: 7px 12px; border: 0; border-radius: 16px; background: var(--yuzey); color: var(--yazi); font-size: 13px; }
+.arac-buton:hover { background: #2a2a2a; }
+.arac-buton.aktif { background: #2a2a2a; color: var(--vurgu); }
+.arac-buton.birincil { background: var(--vurgu); color: #000; font-weight: 600; }
+.arac-buton.birincil:hover { background: #1ed760; }
+.arac-buton:disabled { opacity: .45; cursor: default; }
+.arac-buton.birincil:disabled { background: var(--yuzey); color: var(--soluk); }
+.hepsini-sec { display: flex; align-items: center; gap: 6px; color: var(--soluk); font-size: 13px; cursor: pointer; }
+.hepsini-sec input { width: 16px; height: 16px; accent-color: var(--vurgu); cursor: pointer; }
+.secili-sayi { color: var(--soluk); font-size: 13px; }
+
+/* Şarkı satırı */
+.sarki-listesi { list-style: none; padding: 0; margin: 0; }
+.sarki { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 6px; cursor: pointer; }
+.sarki:hover { background: var(--yuzey); }
+.sarki.caliyor .sarki-baslik { color: var(--vurgu); }
+.sira { width: 24px; text-align: right; color: var(--soluk); font-size: 13px; }
+.kapak { width: 64px; aspect-ratio: 16/9; object-fit: cover; border-radius: 4px; }
+.sarki-bilgi { flex: 1; min-width: 0; }
+.sarki-baslik, .sarki-kanal { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sarki-kanal, .sure { color: var(--soluk); font-size: 13px; }
+.rozet-cc { font-size: 11px; padding: 2px 6px; border: 1px solid var(--vurgu); color: var(--vurgu); border-radius: 4px; }
+.sarki-sec { display: none; align-items: center; justify-content: center; width: 26px; flex-shrink: 0; cursor: pointer; }
+.sarki-bolum.secim-modu .sarki-sec { display: flex; }
+.sarki-sec input { width: 18px; height: 18px; accent-color: var(--vurgu); cursor: pointer; }
+.sarki.secili { background: rgba(29, 185, 84, .12); }
+.sarki.secili:hover { background: rgba(29, 185, 84, .18); }
+
+/* Oynatıcı (alt bar)
+   YouTube kuralı: oynatıcı en az 200x200 piksel görünür olmalı, gizlenemez. */
+.oynatici { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; gap: 16px; align-items: center; padding: 12px 16px; background: var(--yuzey); border-top: 1px solid #2a2a2a; }
+.oynatici.gizli { display: none; }
+.video-kutusu { width: 356px; height: 200px; flex-shrink: 0; background: #000; }
+.kontroller { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.calan-bilgi { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.calan-bilgi img { width: 48px; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
+.calan-baslik { font-weight: 600; }
+.calan-kanal { color: var(--soluk); font-size: 13px; }
+.butonlar { display: flex; gap: 8px; }
+.butonlar button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: #2c2c2c; color: var(--yazi); font-size: 18px; }
+.butonlar #oynat { background: var(--yazi); color: #000; }
+.butonlar { align-items: center; }
+.butonlar button.kucuk { width: 36px; height: 36px; font-size: 15px; background: transparent; opacity: .55; }
+.butonlar button.kucuk:hover { opacity: 1; background: #2c2c2c; }
+/* Karıştır / tekrarla açıkken: vurgu renginde, altında küçük nokta */
+.butonlar button.aktif { opacity: 1; position: relative; color: var(--vurgu); }
+.butonlar button.aktif::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--vurgu); }
+
+/* Çalma bilgi mesajı ("3 şarkı sıraya eklendi"): üst barın hemen altında */
+.calma-bildirim {
+  position: fixed; left: 50%; top: 68px; z-index: 30;
+  padding: 8px 16px; border-radius: 20px;
+  background: var(--yazi); color: #000; font-size: 14px; font-weight: 600;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+  opacity: 0; transform: translate(-50%, -8px); pointer-events: none;
+  transition: opacity .2s, transform .2s;
+}
+.calma-bildirim.gorunur { opacity: 1; transform: translate(-50%, 0); }
+.calma-bildirim { max-width: min(92vw, 560px); text-align: center; }
+.calma-bildirim.linkli { pointer-events: auto; border-radius: 12px; }
+.calma-bildirim a { color: #c4302b; white-space: nowrap; margin-left: 4px; }
+
+/* YouTube dışında çalınamayan şarkı: soluk görünür */
+.sarki.calinamaz { opacity: .45; }
+.sarki.calinamaz .sarki-kanal::after { content: " · Sadece YouTube'da çalınabilir"; }
+
+/* Büyük video modu */
+.oynatici.buyuk .video-kutusu { position: fixed; top: 56px; left: 0; right: 0; bottom: 100px; width: auto; height: auto; }
+
+/* İndirme butonu (şarkı satırı) */
+.indir-butonu {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--soluk);
+  font-size: 15px;
+}
+.indir-butonu:hover { background: #2c2c2c; color: var(--yazi); }
+.indir-butonu:disabled { cursor: default; }
+.indir-butonu[data-durum="bekliyor"],
+.indir-butonu[data-durum="indiriliyor"] { color: var(--vurgu); }
+.indir-butonu[data-durum="indiriliyor"] { font-size: 11px; font-weight: 600; }
+.indir-butonu[data-durum="bitti"] { color: var(--vurgu); }
+.indir-butonu[data-durum="hata"] { color: var(--hata); }
+
+/* İndirmeler sayfası */
+.indirmeler-ust { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.indirmeler-arac { display: flex; gap: 8px; flex-wrap: wrap; }
+.indirmeler-arac button {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--yuzey);
+  color: var(--yazi);
+  font-size: 14px;
+}
+.indirmeler-arac button:hover { background: #2a2a2a; }
+.ipucu { color: var(--soluk); font-size: 14px; line-height: 1.5; }
+.ipucu code { background: var(--yuzey); padding: 2px 6px; border-radius: 4px; word-break: break-all; }
+.indirmeler-sayfa h2 { margin-top: 28px; }
+.indirme-listesi, .dosya-listesi { display: flex; flex-direction: column; gap: 8px; }
+.indirme-satiri {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 16px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--yuzey);
+}
+.indirme-ad { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.indirme-kanal { color: var(--soluk); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.indirme-durum-metin { color: var(--soluk); font-size: 13px; text-align: right; align-self: start; }
+.indirme-satiri.hata .indirme-durum-metin { color: var(--hata); }
+.indirme-satiri.bitti .indirme-durum-metin { color: var(--vurgu); }
+.ilerleme { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: #2c2c2c; overflow: hidden; }
+.ilerleme > span { display: block; height: 100%; width: 0; background: var(--vurgu); transition: width .3s; }
+.indirme-satiri.hata .ilerleme { display: none; }
+.dosya-satiri { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; background: var(--yuzey); }
+.dosya-ad { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dosya-boyut { color: var(--soluk); font-size: 13px; white-space: nowrap; }
+.dosya-indir {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border: 1px solid #3a3a3a;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--yazi);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.dosya-indir:hover { background: #2c2c2c; }
+
+/* Küçük bildirim */
+#indirme-bildirim {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 30;
+  max-width: min(90vw, 480px);
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: #2c2c2c;
+  color: var(--yazi);
+  font-size: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+  opacity: 0;
+  transform: translate(-50%, 12px);
+  pointer-events: none;
+  transition: opacity .2s, transform .2s;
+}
+#indirme-bildirim.gorunur { opacity: 1; transform: translate(-50%, 0); }
+#indirme-bildirim.hata { border: 1px solid var(--hata); }
+
+/* Telefon */
+@media (max-width: 700px) {
+  body { padding-bottom: 340px; }
+  .oynatici { flex-direction: column; align-items: stretch; padding: 8px; }
+  .video-kutusu { width: 100%; height: 200px; }
+  .butonlar { justify-content: center; }
+  .playlist-baslik { flex-direction: column; align-items: flex-start; }
+  .ust-bar { flex-wrap: wrap; }
+  .arama-kutusu { order: 3; flex-basis: 100%; }
+  .playlist-izgara { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .oynatici.buyuk .video-kutusu { bottom: 130px; }
+  .indirme-satiri { grid-template-columns: 1fr; }
+  .indirme-durum-metin { text-align: left; }
+  .dosya-satiri { flex-wrap: wrap; }
+  .dosya-ad { flex-basis: 100%; }
+  .sarki-arac-sol, .sarki-arac-sag { width: 100%; }
+  .arac-buton { flex: 1; text-align: center; }
+  .secili-sayi { flex: 1; text-align: center; }
+}
