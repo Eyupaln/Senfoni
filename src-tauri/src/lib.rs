@@ -50,6 +50,7 @@ pub fn run() {
             youtube::ara,
             youtube::playlist_getir,
             youtube::playlistlerim,
+            youtube::profil,
             // Google OAuth
             oauth::google_giris,
             oauth::giris_durumu,

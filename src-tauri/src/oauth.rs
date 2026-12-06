@@ -389,6 +389,7 @@ async fn giris_akisi(app: &tauri::AppHandle, iptal: oneshot::Receiver<()>) -> Re
                 let eski = b.token.as_ref().and_then(|t| t.refresh_token.clone());
                 kaydet(&mut b, cevaptan_token(cevap, eski));
             }
+            crate::youtube::profil_unut(); // Hesap değişmiş olabilir
             let sayfa = sonuc_sayfasi(true, "Senfoni'ye dönebilirsin, bu sekmeyi kapatabilirsin.");
             cevap_yaz(&mut akis, "200 OK", &sayfa).await;
             Ok(())
@@ -502,6 +503,7 @@ pub async fn cikis() -> Result<GirisDurumu, String> {
         b.yuklendi = true;
         b.token.take()
     };
+    crate::youtube::profil_unut();
     if let Some(t) = token {
         // İzni Google tarafında da geri al; hata yutulur.
         let anahtar = t

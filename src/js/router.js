@@ -75,18 +75,217 @@ function sarkiListesiHTML(sarkilar) {
     return ortam || {};
   }
 
-  // ---------- Üst bar ----------
-  function ustBariCiz() {
-    let h = `<a href="#/son-dinlenenler" class="gecmis-link">Son Dinlenenler</a>
-      <a href="#/indirmeler" class="indirmeler-link">İndirmeler</a>`;
-    if (girisDurumu.girisli) {
-      h += `<a href="#/playlistlerim" class="playlistlerim-link">Playlistlerim</a>
-        <a href="#/" class="cikis-link" data-cikis>Çıkış</a>`;
-    } else if (girisDurumu.ayarli) {
-      h += googleDugmesi(false);
-    }
-    hesap.innerHTML = h;
+  // ---------- Üst bar: profil düğmesi + açılır menü ----------
+  // profil: { ad, resim } | null. Arka uçtaki "profil" komutundan gelir; hata/eski sürümde null kalır.
+  let profil = null;
+  let profilAlindi = false;
+  let profilNo = 0;
+
+  const svg = (ic) =>
+    `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>`;
+  const IKON = {
+    kisi: svg(`<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>`),
+    gecmis: svg(`<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>`),
+    indir: svg(`<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>`),
+    liste: svg(`<path d="M3 6h12M3 12h12M3 18h8"/><path d="M19 17V5l3 1"/><circle cx="17" cy="17" r="2"/>`),
+    cikis: svg(`<path d="M9 20H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>`),
+    giris: svg(`<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/>`),
+  };
+
+  function profilBasHarf() {
+    const ad = (profil && profil.ad) || "";
+    const ilk = Array.from(ad.trim())[0];
+    return ilk ? ilk.toLocaleUpperCase("tr") : "";
   }
+
+  // Avatar içeriği: resim → baş harf → kişi ikonu
+  function avatarIcHTML() {
+    if (girisDurumu.girisli && profil) {
+      if (profil.resim) return `<img src="${esc(profil.resim)}" alt="" referrerpolicy="no-referrer" data-profil-resim>`;
+      const harf = profilBasHarf();
+      if (harf) return `<span class="profil-harf">${esc(harf)}</span>`;
+    }
+    return IKON.kisi;
+  }
+
+  function ustBariCiz() {
+    try {
+      const acikti = menuAcikMi();
+      const odakIcerde = hesap.contains(document.activeElement);
+      const girisli = !!girisDurumu.girisli;
+      const ad = (profil && profil.ad) || "";
+      const etiket = girisli ? (ad ? `Hesap menüsü: ${ad}` : "Hesap menüsü") : "Menü";
+      const oge = (rota, ikon, yazi) =>
+        `<a href="#${rota}" class="profil-oge" role="menuitem" tabindex="-1" data-rota="${rota}">${ikon}<span>${yazi}</span></a>`;
+      let alt = "";
+      if (girisli) {
+        alt = `<div class="profil-ayrac" role="separator"></div>
+          <button type="button" class="profil-oge profil-cikis" role="menuitem" tabindex="-1" data-cikis>${IKON.cikis}<span>Çıkış</span></button>`;
+      } else if (girisDurumu.ayarli) {
+        alt = `<div class="profil-ayrac" role="separator"></div>
+          <button type="button" class="profil-oge" role="menuitem" tabindex="-1" data-google-giris>${IKON.giris}<span>Google ile giriş yap</span></button>`;
+      }
+      const ust = girisli
+        ? `<div class="profil-ust" role="presentation">
+            <span class="profil-avatar kucuk" aria-hidden="true">${avatarIcHTML()}</span>
+            <div class="profil-ust-yazi"><strong>${esc(ad || "Google hesabı")}</strong><span>Giriş yapıldı</span></div>
+          </div>`
+        : "";
+      hesap.innerHTML = `
+<div class="profil">
+  <button type="button" class="profil-dugme profil-avatar" id="profil-dugme" aria-haspopup="menu" aria-expanded="false"
+    aria-controls="profil-menu" aria-label="${esc(etiket)}" title="${esc(etiket)}">${avatarIcHTML()}</button>
+  <div class="profil-menu" id="profil-menu" role="menu" aria-labelledby="profil-dugme">
+    ${ust}
+    ${oge("/son-dinlenenler", IKON.gecmis, "Son Dinlenenler")}
+    ${oge("/indirmeler", IKON.indir, "İndirmeler")}
+    ${oge("/playlistlerim", IKON.liste, "Playlistlerim")}
+    ${alt}
+  </div>
+</div>`;
+      // Resim yüklenemezse baş harfe / ikona düş
+      hesap.querySelectorAll("img[data-profil-resim]").forEach((img) => {
+        img.addEventListener("error", () => {
+          const harf = profilBasHarf();
+          const yerine = document.createElement("span");
+          if (harf) {
+            yerine.className = "profil-harf";
+            yerine.textContent = harf;
+          } else {
+            yerine.innerHTML = IKON.kisi;
+          }
+          img.replaceWith(yerine);
+        }, { once: true });
+      });
+      menuAktifIsaretle();
+      if (acikti) menuAc(false);
+      if (odakIcerde) profilDugmesi()?.focus({ preventScroll: true });
+    } catch (h) {
+      console.error("Üst bar çizilemedi", h);
+    }
+  }
+
+  const profilDugmesi = () => hesap.querySelector(".profil-dugme");
+  const profilMenusu = () => hesap.querySelector(".profil-menu");
+  const menuOgeleri = () => Array.from(hesap.querySelectorAll(".profil-menu [role=menuitem]"));
+  function menuAcikMi() {
+    return !!profilMenusu()?.classList.contains("acik");
+  }
+
+  function menuAc(odakla) {
+    const menu = profilMenusu();
+    const dugme = profilDugmesi();
+    if (!menu || !dugme) return;
+    menu.classList.add("acik");
+    dugme.setAttribute("aria-expanded", "true");
+    if (odakla === "son") menuOgeleri().at(-1)?.focus();
+    else if (odakla) menuOgeleri()[0]?.focus();
+  }
+
+  function menuKapat(odakDugmeye) {
+    const menu = profilMenusu();
+    const dugme = profilDugmesi();
+    if (!menu || !dugme) return;
+    menu.classList.remove("acik");
+    dugme.setAttribute("aria-expanded", "false");
+    if (odakDugmeye) dugme.focus({ preventScroll: true });
+  }
+
+  function menuAktifIsaretle() {
+    const { yol } = rotaOku();
+    hesap.querySelectorAll(".profil-oge[data-rota]").forEach((a) => {
+      const aktif = a.dataset.rota === yol;
+      a.classList.toggle("aktif", aktif);
+      if (aktif) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
+  }
+
+  // Profil bilgisi (ad + resim). Giriş yoksa temizlenir; hata üst barı asla bozmaz.
+  async function profilYenile(zorla) {
+    try {
+      if (!girisDurumu.girisli) {
+        profilNo++;
+        const vardi = profil !== null;
+        profil = null;
+        profilAlindi = false;
+        if (vardi) ustBariCiz();
+        return;
+      }
+      if (profilAlindi && !zorla) return;
+      const no = ++profilNo;
+      let p = null;
+      try {
+        p = await invoke("profil");
+      } catch {
+        p = null; // Komut yok (eski sürüm) ya da hata: ikonla devam
+      }
+      if (no !== profilNo || !girisDurumu.girisli) return;
+      profilAlindi = true;
+      profil = p && typeof p === "object"
+        ? { ad: typeof p.ad === "string" ? p.ad.trim() : "", resim: guvenliAdres(p.resim) }
+        : null;
+      ustBariCiz();
+    } catch (h) {
+      console.error("Profil alınamadı", h);
+    }
+  }
+
+  // Menü olayları (hesap kabı kalıcı; içerik yeniden çizilse de çalışır)
+  hesap.addEventListener("click", (e) => {
+    const dugme = e.target.closest(".profil-dugme");
+    if (dugme) {
+      if (menuAcikMi()) menuKapat(false);
+      else menuAc(e.detail === 0); // Klavyeyle (Enter/Boşluk) açıldıysa ilk öğeye odaklan
+      return;
+    }
+    // Öğe seçildi: menüyü kapat. Gezinme / data-cikis / data-google-giris belge dinleyicisinde işlenir.
+    if (e.target.closest(".profil-menu [role=menuitem]")) menuKapat(true);
+  });
+
+  hesap.addEventListener("keydown", (e) => {
+    const dugme = e.target.closest(".profil-dugme");
+    if (dugme) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        menuAc(e.key === "ArrowUp" ? "son" : true);
+      }
+      return;
+    }
+    const oge = e.target.closest(".profil-menu [role=menuitem]");
+    if (!oge) return;
+    const ogeler = menuOgeleri();
+    const i = ogeler.indexOf(oge);
+    let hedef = null;
+    if (e.key === "ArrowDown") hedef = ogeler[(i + 1) % ogeler.length];
+    else if (e.key === "ArrowUp") hedef = ogeler[(i - 1 + ogeler.length) % ogeler.length];
+    else if (e.key === "Home") hedef = ogeler[0];
+    else if (e.key === "End") hedef = ogeler.at(-1);
+    else if (e.key === " " && oge.tagName === "A") {
+      e.preventDefault();
+      oge.click();
+      return;
+    } else if (e.key === "Tab") {
+      menuKapat(false);
+      return;
+    }
+    if (hedef) {
+      e.preventDefault();
+      hedef.focus();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && menuAcikMi()) {
+      e.preventDefault();
+      menuKapat(true);
+    }
+  });
+
+  // Dışarı tıklayınca kapat
+  document.addEventListener("pointerdown", (e) => {
+    if (menuAcikMi() && !e.target.closest(".profil")) menuKapat(false);
+  }, true);
 
   function anaGirisHTML() {
     if (girisDurumu.girisli) return `<a class="karsilama-link" href="#/playlistlerim">Playlistlerim →</a>`;
@@ -107,6 +306,7 @@ function sarkiListesiHTML(sarkilar) {
     }
     ustBariCiz();
     anaGirisCiz();
+    profilYenile();
     return girisDurumu;
   }
 
@@ -139,6 +339,7 @@ function sarkiListesiHTML(sarkilar) {
       girisDurumu = await invoke("google_giris");
       ustBariCiz();
       anaGirisCiz();
+      profilYenile(true);
       if (girisDurumu.girisli) git("#/playlistlerim");
       else calmaBildir("Giriş tamamlanmadı.");
     } catch (h) {
@@ -157,6 +358,7 @@ function sarkiListesiHTML(sarkilar) {
     }
     ustBariCiz();
     anaGirisCiz();
+    profilYenile(); // Çıkış başarılıysa profil önbelleğini temizler
     if (rotaOku().yol === "/playlistlerim") git("#/");
     calmaBildir("Çıkış yapıldı");
   }
@@ -447,6 +649,7 @@ ${listeler.length <= 1 ? `<p class="bos">Bu hesapta henüz kendi oluşturduğun 
     ilkCizim = false;
 
     aramaGirdi.value = yol === "/ara" ? params.get("q") || "" : "";
+    menuAktifIsaretle();
     const sayfa = SAYFALAR[yol] || bulunamadiSayfa;
     document.body.classList.add("yukleniyor");
     let sonuc;

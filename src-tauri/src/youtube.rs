@@ -7,6 +7,7 @@ use regex::Regex;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -64,6 +65,13 @@ pub struct PlaylistKarti {
     pub ozel: bool,
 }
 
+/// Giriş yapan kullanıcının adı ve resmi (YouTube kanalından).
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Profil {
+    pub ad: String,
+    pub resim: Option<String>,
+}
+
 /// Videonun süre/lisans/gömme bilgisi.
 #[derive(Clone, Debug)]
 struct Ayrinti {
@@ -83,6 +91,11 @@ static ARAMA_ONBELLEGI: Lazy<Mutex<HashMap<AramaAnahtari, (Instant, AramaSonucu)
 type PlaylistAnahtari = (String, bool);
 static PLAYLIST_ONBELLEGI: Lazy<Mutex<HashMap<PlaylistAnahtari, (Instant, PlaylistSonucu)>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
+
+/// Profil önbelleği: `None` = henüz sorulmadı, `Some(None)` = kanalı yok.
+static PROFIL_ONBELLEGI: Mutex<Option<Option<Profil>>> = Mutex::new(None);
+/// Her temizlemede artar; temizlemeden önce başlamış isteğin sonucu yazılmaz.
+static PROFIL_KUSAGI: AtomicU64 = AtomicU64::new(0);
 
 /// Süresi dolmamış kaydı döndürür.
 fn onbellekten<K, V>(depo: &Mutex<HashMap<K, (Instant, V)>>, anahtar: &K) -> Option<V>
@@ -569,6 +582,62 @@ pub async fn playlistlerim() -> Result<Vec<PlaylistKarti>, String> {
     Ok(listeler)
 }
 
+// ---------- Profil ----------
+
+const PROFIL_ALANLARI: &str = "items(snippet(title,thumbnails(default/url,medium/url,high/url)))";
+
+/// channels.list cevabından profili çıkarır; kanal yoksa None.
+fn profil_ayristir(veri: &Value) -> Option<Profil> {
+    let sn = &veri["items"].as_array()?.first()?["snippet"];
+    let resimler = &sn["thumbnails"];
+    let resim = ["medium", "default", "high"]
+        .iter()
+        .find_map(|b| resimler[*b]["url"].as_str().filter(|u| !u.is_empty()))
+        .map(String::from);
+    Some(Profil {
+        ad: metin(&sn["title"]),
+        resim,
+    })
+}
+
+/// Profil önbelleğini temizler (çıkışta ve yeni girişte oauth.rs çağırır).
+pub fn profil_unut() {
+    PROFIL_KUSAGI.fetch_add(1, Ordering::SeqCst);
+    if let Ok(mut p) = PROFIL_ONBELLEGI.lock() {
+        *p = None;
+    }
+}
+
+/// Giriş yapan kullanıcının adı ve resmi. Giriş yoksa ya da hesabın kanalı yoksa None.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn profil() -> Result<Option<Profil>, String> {
+    let kusak = PROFIL_KUSAGI.load(Ordering::SeqCst);
+    if let Some(p) = PROFIL_ONBELLEGI.lock().ok().and_then(|p| p.clone()) {
+        return Ok(p);
+    }
+    let Some(token) = crate::oauth::gecerli_token().await else {
+        return Ok(None);
+    };
+    let veri = istek(
+        "channels",
+        Some(&token),
+        vec![
+            ("part", "snippet".into()),
+            ("mine", "true".into()),
+            ("fields", PROFIL_ALANLARI.into()),
+        ],
+    )
+    .await
+    .map_err(|h| format!("Profil bilgisi alınamadı: {h}"))?;
+    let sonuc = profil_ayristir(&veri);
+    if let Ok(mut p) = PROFIL_ONBELLEGI.lock() {
+        if PROFIL_KUSAGI.load(Ordering::SeqCst) == kusak {
+            *p = Some(sonuc.clone());
+        }
+    }
+    Ok(sonuc)
+}
+
 #[cfg(test)]
 mod testler {
     use super::*;
@@ -597,6 +666,35 @@ mod testler {
         assert_eq!(html_coz("R&B &unknown; & tek"), "R&B &unknown; & tek");
         assert_eq!(html_coz("son &amp"), "son &amp");
         assert_eq!(html_coz("&#1114112;"), "&#1114112;");
+    }
+
+    #[test]
+    fn profil_json() {
+        let v = serde_json::json!({"items": [{"snippet": {
+            "title": "Ali Veli",
+            "thumbnails": {
+                "default": {"url": "https://x/d.jpg"},
+                "medium": {"url": "https://x/m.jpg"},
+                "high": {"url": "https://x/h.jpg"}
+            }
+        }}]});
+        assert_eq!(
+            profil_ayristir(&v),
+            Some(Profil { ad: "Ali Veli".into(), resim: Some("https://x/m.jpg".into()) })
+        );
+        // medium yoksa default, o da yoksa high
+        let v = serde_json::json!({"items": [{"snippet": {"title": "A",
+            "thumbnails": {"default": {"url": "d"}, "high": {"url": "h"}}}}]});
+        assert_eq!(profil_ayristir(&v).unwrap().resim.as_deref(), Some("d"));
+        let v = serde_json::json!({"items": [{"snippet": {"title": "A",
+            "thumbnails": {"high": {"url": "h"}}}}]});
+        assert_eq!(profil_ayristir(&v).unwrap().resim.as_deref(), Some("h"));
+        // Resim yok
+        let v = serde_json::json!({"items": [{"snippet": {"title": "A"}}]});
+        assert_eq!(profil_ayristir(&v), Some(Profil { ad: "A".into(), resim: None }));
+        // Kanal yok
+        assert_eq!(profil_ayristir(&serde_json::json!({"items": []})), None);
+        assert_eq!(profil_ayristir(&serde_json::json!({})), None);
     }
 
     /// Gerçek API ile dener (kota harcar): cargo test --lib youtube -- --ignored --nocapture
