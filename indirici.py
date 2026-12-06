@@ -172,6 +172,9 @@ def _hata_metni(hata):
     for on_ek in ("ERROR: ", "ERROR:"):
         if mesaj.startswith(on_ek):
             mesaj = mesaj[len(on_ek):].strip()
+    # İnternetteki sunucularda (Render gibi) YouTube veri merkezi IP'lerini engelliyor
+    if "Failed to extract any player response" in mesaj:
+        return "YouTube bu sunucudan indirmeye izin vermiyor. Şarkıyı masaüstü uygulamasıyla indirin."
     return mesaj or "İndirme başarısız oldu."
 
 
