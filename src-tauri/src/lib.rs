@@ -54,6 +54,18 @@ fn acilisi_bitir(app: &tauri::AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Tek kopya: uygulama açıkken yeniden başlatılırsa (ör. masaüstü kısayolu) ikinci
+        // kopya açılmaz, açık olan pencere öne getirilir. İki kopya aynı WebView2 verisini
+        // paylaşınca ikincisi giriş durumunu okuyamıyordu.
+        // Bu eklenti ilk sırada kayıtlı olmalı.
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(ana) = app.get_webview_window("main") {
+                if ana.is_visible().unwrap_or(false) {
+                    let _ = ana.unminimize();
+                    let _ = ana.set_focus();
+                }
+            }
+        }))
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
