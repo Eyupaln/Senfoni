@@ -82,6 +82,21 @@
     try {
       const v = await window.__TAURI__.core.invoke("yerel_muzikleri_tara");
       tumu = ((v && v.sarkilar) || []).map(sarkiYap);
+      // Senfoni ile indirilenler uygulamanın kendi klasöründedir (MediaStore'da yok): onları da ekle
+      try {
+        const d = await window.__TAURI__.core.invoke("indirmeler_dosyalar");
+        const var_ = new Set(tumu.map((x) => x.baslik));
+        ((d && d.dosyalar) || []).forEach((f) => {
+          const ad = String(f.ad || "");
+          const baslik = ad.replace(/\.[a-z0-9]{1,5}$/i, "");
+          if (!ad || var_.has(baslik)) return;
+          tumu.push({
+            id: `yerel:${ad}`, yerel: ad, baslik, kanal: "İndirilen dosya",
+            album: "", kapak: "ikon.svg", sure: "",
+          });
+        });
+      } catch (_) { /* indirilenler okunamazsa yalnız telefon müzikleri gösterilir */ }
+      tumu.sort((a, b) => a.baslik.localeCompare(b.baslik, "tr"));
       durumYaz("");
     } catch (h) {
       tumu = null;
@@ -111,6 +126,7 @@
     </div>
     <div class="indirmeler-arac">
       <button type="button" class="arac-buton" id="telefon-yenile" data-telefon-yenile>Yeniden tara</button>
+      <button type="button" class="arac-buton" data-telefon-tani>Bildirim tanısı</button>
     </div>
   </div>
   <input type="search" id="telefon-ara" class="telefon-ara" placeholder="Telefondaki müziklerde ara..." aria-label="Telefondaki müziklerde ara" autocomplete="off" value="${esc(sorgu)}">
@@ -147,7 +163,11 @@
 
   document.addEventListener("click", (e) => {
     if (!kok()) return;
-    if (e.target.closest("[data-telefon-yenile]")) {
+    if (e.target.closest("[data-telefon-tani]")) {
+      window.__TAURI__.core.invoke("plugin:medya-android|medya_tani")
+        .then((t) => durumYaz("Tanı: " + JSON.stringify(t)))
+        .catch((h) => durumYaz("Tanı alınamadı: " + hataMetni(h), true));
+    } else if (e.target.closest("[data-telefon-yenile]")) {
       tara();
     } else if (e.target.closest("[data-telefon-daha]")) {
       gosterilen += SAYFA_ADIM;
