@@ -30,7 +30,47 @@ function calmaDurumuGoster(caliyor) {
   document.body.classList.toggle("muzik-caliyor", caliyor); // Ekolayzır animasyonu + kartta ⏸ / ▶
   if ("mediaSession" in navigator) navigator.mediaSession.playbackState = caliyor ? "playing" : "paused";
   satirOynatEtiketle();
+  tepsiDurumBildir(caliyor);
 }
+
+// ---------- Sistem tepsisi köprüsü ----------
+// Tepsi menüsü Rust'ta durur; komutlar "tepsi-komut" olayıyla gelir, çalma durumu
+// "tepsi_durum" komutuyla gider (menüdeki Oynat/Duraklat yazısı ve simge ipucu için).
+let tepsiSonDurum = "";
+function tepsiDurumBildir(caliyor) {
+  const T = window.__TAURI__;
+  if (!T || !T.core) return;
+  const baslik = (el("calan-baslik") && el("calan-baslik").textContent) || "";
+  const anahtar = `${caliyor ? 1 : 0}|${baslik}`;
+  if (anahtar === tepsiSonDurum) return;
+  tepsiSonDurum = anahtar;
+  T.core.invoke("tepsi_durum", { caliyor: !!caliyor, baslik }).catch(() => {});
+}
+
+(function tepsiKoprusuKur() {
+  const T = window.__TAURI__;
+  if (!T || !T.event) return;
+  T.event.listen("tepsi-komut", (e) => {
+    if (e.payload === "oynat-duraklat") calmaDuraklatDegistir();
+    else if (e.payload === "sonraki") sonraki();
+    else if (e.payload === "onceki") onceki();
+  });
+  // Pencere tepsiye inince ilk kez geri açıldığında kısa bir açıklama göster
+  T.event.listen("tepsiye-indi", () => {
+    try { if (!localStorage.getItem("tepsiBilgisiGosterildi")) localStorage.setItem("tepsiBilgisi", "bekliyor"); } catch { /* yok say */ }
+  });
+  // Gizlenen pencerede sayfa "görünür" kalıyor (visibilitychange gelmiyor); geri açılınca odak olayı gelir
+  const tepsiBilgisiGoster = () => {
+    try {
+      if (localStorage.getItem("tepsiBilgisi") !== "bekliyor") return;
+      localStorage.removeItem("tepsiBilgisi");
+      localStorage.setItem("tepsiBilgisiGosterildi", "1");
+    } catch { return; }
+    setTimeout(() => calmaBildir("Senfoni tepside çalışmaya devam ediyor. Tamamen kapatmak için tepsi simgesine sağ tıkla → Tamamen Çıkış Yap."), 400);
+  };
+  window.addEventListener("focus", tepsiBilgisiGoster);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") tepsiBilgisiGoster(); });
+})();
 
 // Kartlardaki ▶ düğmesinin erişilebilir adı: çalan kartta "Duraklat" / "Devam et"
 function satirOynatEtiketle() {
@@ -200,6 +240,7 @@ function calanBilgisiniGoster(s) {
   el("calan-kapak").src = guvenliAdres(s.kapak) || "ikon.svg";
   document.title = `${s.baslik || "Senfoni"} · Senfoni`;
   calanIndirGuncelle(s);
+  tepsiDurumBildir(document.body.classList.contains("muzik-caliyor"));
   vurgula();
   kilitEkrani(s);
   window.dispatchEvent(new CustomEvent("sarki-degisti", { detail: s }));
@@ -469,6 +510,7 @@ function sarkiAracHTML(liste, { tumunuCal = false, baslik = "Şarkılar" } = {})
         <span class="arac-bosluk"></span>
         <button type="button" class="liste-dugme" data-secilileri-cal hidden>▶ Seçilileri çal</button>
         <button type="button" class="liste-dugme" data-siraya-ekle hidden>＋ Sıraya ekle</button>
+        <button type="button" class="liste-dugme" data-secilileri-listeye hidden>☰ Listeye ekle</button>
         <button type="button" class="liste-dugme birincil" data-secilenleri-indir disabled>Seçilenleri indir</button>
       </div>
     </div>
@@ -505,6 +547,12 @@ function kuyruguKur(sarkilar, baslangic = 0) {
     kuyruk = sarkilar.slice();
     cal(baslangic);
   }
+  kuyrukDegisti();
+}
+
+// "Sıradaki" paneli (siradaki.js) kuyruk her değiştiğinde kendini tazeler
+function kuyrukDegisti() {
+  window.dispatchEvent(new Event("kuyruk-degisti"));
 }
 
 function sirayaEkle(sarkilar) {
@@ -517,6 +565,23 @@ function sirayaEkle(sarkilar) {
   kuyruk.push(...sarkilar);
   orjinalKuyruk.push(...sarkilar);
   calmaBildir(`${sarkilar.length} şarkı sıraya eklendi`);
+  kuyrukDegisti();
+}
+
+// Şarkıları çalanın hemen arkasına koyar ("Sıradaki olarak çal")
+function sonrayaEkle(sarkilar) {
+  if (!sarkilar.length) return;
+  if (sira < 0 || !kuyruk[sira]) {
+    kuyruguKur(sarkilar);
+    calmaBildir(`${sarkilar.length} şarkı çalınıyor`);
+    return;
+  }
+  const calanId = kuyruk[sira].id;
+  kuyruk.splice(sira + 1, 0, ...sarkilar);
+  const o = orjinalKuyruk.findIndex((s) => s.id === calanId);
+  orjinalKuyruk.splice(o < 0 ? orjinalKuyruk.length : o + 1, 0, ...sarkilar);
+  calmaBildir(sarkilar.length === 1 ? "Sıradaki şarkı olarak eklendi" : `${sarkilar.length} şarkı sıradaki olarak eklendi`);
+  kuyrukDegisti();
 }
 
 function sonraki() {
@@ -583,6 +648,7 @@ function karistirDegistir() {
     }
   }
   oynaticiAraclariniGuncelle();
+  kuyrukDegisti();
   calmaBildir(karistirAcik ? "Karıştırma açık" : "Karıştırma kapalı");
 }
 
@@ -621,6 +687,8 @@ function calmaButonlariniGuncelle() {
       calBtn.textContent = `▶ Seçilileri çal (${adet})`;
     }
     if (ekleBtn) ekleBtn.hidden = adet === 0;
+    const listeBtn = bolum.querySelector("[data-secilileri-listeye]");
+    if (listeBtn) listeBtn.hidden = adet === 0;
   });
 }
 
@@ -766,6 +834,11 @@ document.addEventListener("click", (e) => {
   const ekleBtn = e.target.closest("[data-siraya-ekle]");
   if (ekleBtn) {
     sirayaEkle(secilenSarkilar(ekleBtn.closest(".sarki-bolum")));
+    return;
+  }
+  const listeBtn = e.target.closest("[data-secilileri-listeye]");
+  if (listeBtn) {
+    window.SenfoniListeler?.listeyeEkleAc(secilenSarkilar(listeBtn.closest(".sarki-bolum")));
     return;
   }
   // Seç modunu açıp kapatan butonlar kutucukları değiştirebilir

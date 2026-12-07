@@ -129,7 +129,8 @@ function sarkiListesiHTML(sarkilar, { album = "", baslik = "Şarkılar" } = {}) 
     ${ust}
     ${oge("/son-dinlenenler", IKON.gecmis, "Son Dinlenenler")}
     ${oge("/indirmeler", IKON.indir, "İndirmeler")}
-    ${oge("/playlistlerim", IKON.liste, "Playlistlerim")}
+    ${oge("/listelerim", IKON.liste, "Çalma Listelerim")}
+    ${oge("/playlistlerim", IKON.liste, "YouTube Playlistlerim")}
     ${alt}
   </div>
 </div>`;
@@ -625,6 +626,8 @@ ${listeler.length <= 1 ? `<p class="bos">Bu hesapta henüz kendi oluşturduğun 
     "/playlist": playlistSayfa,
     "/playlistlerim": playlistlerimSayfa,
     "/begenilenler": begenilenlerSayfa,
+    "/listelerim": () => window.SenfoniListeler.sayfaListelerim(),
+    "/liste": (params) => window.SenfoniListeler.sayfaListe(params),
     "/son-dinlenenler": sonDinlenenlerSayfa,
     "/indirmeler": indirmelerSayfa,
   };

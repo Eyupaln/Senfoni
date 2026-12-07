@@ -107,12 +107,32 @@
     begen.innerHTML = '<span class="sarki-menu-ikon" aria-hidden="true">♥</span><span data-metin></span>';
     const yt = oge("menuYoutube");
     yt.innerHTML = '<span class="sarki-menu-ikon" aria-hidden="true">↗</span><span>YouTube\'da aç</span>';
-    menu.append(begen, yt);
+    const listeye = oge("menuListe");
+    listeye.innerHTML = '<span class="sarki-menu-ikon" aria-hidden="true">＋</span><span>Listeye ekle</span>';
+    const sonra = oge("menuSonra");
+    sonra.innerHTML = '<span class="sarki-menu-ikon" aria-hidden="true">⏭</span><span>Sıradaki olarak çal</span>';
+    const sirala = oge("menuSira");
+    sirala.innerHTML = '<span class="sarki-menu-ikon" aria-hidden="true">≡</span><span>Sıraya ekle</span>';
+    const cikar = oge("menuCikar");
+    cikar.innerHTML = '<span class="sarki-menu-ikon" aria-hidden="true">✕</span><span>Bu listeden çıkar</span>';
+    menu.append(listeye, sonra, sirala, begen, yt, cikar);
     document.body.append(menu);
 
     menu.addEventListener("click", (e) => {
       const li = menuSatir;
-      if (e.target.closest("[data-menu-begen]")) {
+      if (e.target.closest("[data-menu-liste]")) {
+        menuKapat(false);
+        window.SenfoniListeler?.menuIslem("liste", li);
+      } else if (e.target.closest("[data-menu-cikar]")) {
+        menuKapat(false);
+        window.SenfoniListeler?.menuIslem("cikar", li);
+      } else if (e.target.closest("[data-menu-sonra]")) {
+        menuKapat(true);
+        if (li) sonrayaEkle([{ ...li.dataset }]);
+      } else if (e.target.closest("[data-menu-sira]")) {
+        menuKapat(true);
+        if (li) sirayaEkle([{ ...li.dataset }]);
+      } else if (e.target.closest("[data-menu-begen]")) {
         menuKapat(true);
         if (li) begeniDegistir({ ...li.dataset });
       } else if (e.target.closest("[data-menu-youtube]")) {
@@ -149,6 +169,7 @@
     const begenili = begenildiMi({ id: li.dataset.id });
     menu.querySelector("[data-menu-begen] [data-metin]").textContent = begenili ? "Beğenilerden çıkar" : "Beğenilenlere ekle";
     menu.querySelector("[data-menu-youtube]").hidden = String(li.dataset.id || "").startsWith("yerel:");
+    menu.querySelector("[data-menu-cikar]").hidden = !li.closest("[data-liste-id]"); // Yalnız kendi listemin sayfasında
     menu.hidden = false;
     // Düğmenin altına, sağ kenarına hizalı; ekrandan taşarsa üstüne aç
     const r = dugme.getBoundingClientRect();
@@ -422,6 +443,16 @@
       kapak: l.kapak,
       oynat: () => playlistiCal(l.id),
     })));
+    // Kendi çalma listelerim (en fazla 3 kart; hepsi #/listelerim sayfasında)
+    const benimListelerim = window.SenfoniListeler?.hepsi() || [];
+    benimListelerim.slice(0, 3).forEach((l) => kartlar.push(kart({
+      href: hashAdres("/liste", { id: l.id }),
+      baslik: l.ad,
+      alt: `Çalma listem · ${l.sarkilar.length} şarkı`,
+      kapak: (l.sarkilar.find((s) => s.kapak) || {}).kapak,
+      ikon: "♪",
+      oynat: l.sarkilar.length ? () => kuyruguKur(l.sarkilar.map((s) => ({ ...s })), 0) : null,
+    })));
     if (!listeler.length) {
       const ipucu = kart({
         baslik: "Favori Listem",
@@ -494,6 +525,7 @@
   }
 
   window.addEventListener("sayfa-yuklendi", hepsiniGuncelle);
+  window.addEventListener("listeler-degisti", anaSayfayiCiz);
   // Bir indirme bitince ana sayfadaki "İndirdiklerim" kartları tazelensin
   window.addEventListener("indirme-bitti", anaSayfayiCiz);
   // Başka bir pencerede değişirse burada da güncelle

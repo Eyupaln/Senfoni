@@ -28,6 +28,11 @@ URI'si olarak eklenmelidir; "Desktop app" türünde gerekmez.
 - `src-tauri\binaries\` — `yt-dlp-x86_64-pc-windows-msvc.exe`, `ffmpeg-x86_64-pc-windows-msvc.exe` (git'e girmez;
   derlemeden önce `winget install yt-dlp.yt-dlp` ve `winget install Gyan.FFmpeg` ile kurup bu adlarla buraya kopyalayın)
 
+## Özellikler (arayüz)
+- Sistem tepsisi: pencere kapanınca müzik arkada çalar; tepsi menüsü ve klavye medya tuşları çalışır.
+- Çalma listelerim (`#/listelerim`): ⋯ menüsünden "Listeye ekle", sürükle-bırak sıralama (`js/listeler.js`, `js/siralama.js`).
+- Sıradaki paneli (alt çubuktaki simge): sağdan açılır, sürükleyerek sırala, ✕ ile çıkar (`js/siradaki.js`).
+
 ## Sürümler
 - v1.0.0 — Python/Flask sürümü (depoda `main` dalı)
 - v2.0.0 — Rust + Tauri v2 masaüstü sürümü (depoda `tauri` dalı)

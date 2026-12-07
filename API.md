@@ -67,4 +67,13 @@ Ayarlar `%APPDATA%\Senfoni\ayarlar.json`, ölçümler `%APPDATA%\Senfoni\ses_sev
 ## Yerel depolama (arayüz, localStorage)
 - `senfoniSes` — EQ: `{profil, bantlar[5], dengeleme, gece}`.
 - `senfoni_kutuphane` — Kütüphanem (beğenilenler + kayıtlı playlistler), Flask sürümüyle aynı biçim.
+- `senfoni_listeler` — Çalma listelerim: `[{id, ad, olusturuldu, sarkilar:[{id,baslik,kanal,kapak,sure,yerel?}]}]` (rotalar `#/listelerim`, `#/liste?id=`).
 - Son dinlenenler — son 50 şarkı (oynatici.js'deki `GECMIS_ANAHTAR`).
+
+## Sistem tepsisi ve medya tuşları (`src-tauri/src/lib.rs`)
+- Pencerenin X'i uygulamayı kapatmaz, tepsiye indirir (müzik/indirmeler sürer); `tepsiye-indi` olayı yayılır.
+- Tepsi menüsü: Uygulamayı Göster · Oynat/Duraklat · Sonraki Şarkı · Tamamen Çıkış Yap (indirmeyi durdurup `app.exit`).
+- `tepsi_durum { caliyor, baslik }` — arayüz çalma durumunu bildirir (menü yazısı + simge ipucu).
+- `tepsi-komut` olayı (`oynat-duraklat` | `sonraki` | `onceki`) — tepsi menüsü ve global Sonraki/Önceki medya tuşları arayüze bunu yollar.
+  Oynat/Duraklat tuşunu WebView2 Media Session ile kendisi yönetir.
+- Tek kopya (single-instance): ikinci başlatma gizli pencereyi geri getirir.
