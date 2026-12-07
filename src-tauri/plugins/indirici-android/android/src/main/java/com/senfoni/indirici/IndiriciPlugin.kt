@@ -35,6 +35,11 @@ class TaraArgs {
 }
 
 @InvokeArg
+class UrlArgs {
+    var url: String? = null
+}
+
+@InvokeArg
 class IdArgs {
     var id: String? = null
 }
@@ -231,6 +236,24 @@ class IndiriciPlugin(private val activity: Activity) : Plugin(activity) {
         val sonuc = JSObject()
         sonuc.put("sarkilar", liste)
         invoke.resolve(sonuc)
+    }
+
+    /** APK indirmesini baslatir (veya kurulum izni ekranini acar); ilerleme `guncelleDurum` ile. */
+    @Command
+    fun guncelleIndir(invoke: Invoke) = guvenli(invoke) {
+        val a = invoke.parseArgs(UrlArgs::class.java)
+        Guncelleyici.baslat(activity, a.url ?: throw IllegalArgumentException("Adres yok."))
+        guncelleDurum(invoke)
+    }
+
+    /** {"durum": "bos|indiriyor|bitti|izin|hata", "yuzde": n, "hata": "..."} */
+    @Command
+    fun guncelleDurum(invoke: Invoke) = guvenli(invoke) {
+        val o = JSObject()
+        o.put("durum", Guncelleyici.durum)
+        o.put("yuzde", Guncelleyici.yuzde)
+        o.put("hata", Guncelleyici.hata)
+        invoke.resolve(o)
     }
 
     /** Args "null"/bos olabilir (id yok = hepsi) */

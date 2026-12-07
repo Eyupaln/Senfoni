@@ -1,6 +1,6 @@
 [package]
 name = "senfoni"
-version = "0.1.0"
+version = "0.1.1"
 description = "Senfoni - YouTube müzik çalar ve indirici"
 edition = "2021"
 

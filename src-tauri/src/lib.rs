@@ -1,3 +1,4 @@
+mod android_guncelleme;
 mod ayarlar;
 mod oauth;
 mod youtube;
@@ -399,6 +400,9 @@ pub fn run() {
             indirici::delete_downloaded_file,
             guncelleme::guncelleme_denetle,
             guncelleme::guncelleme_kur,
+            android_guncelleme::android_guncelleme_denetle,
+            android_guncelleme::android_guncelle,
+            android_guncelleme::android_guncelleme_durum,
             // Ses kalitesi
             ses::indirme_ayarlari,
             ses::indirme_ayarlari_kaydet,

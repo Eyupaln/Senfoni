@@ -8,7 +8,18 @@
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <application>
+        <provider
+            android:name="com.senfoni.indirici.GuncellemeSaglayici"
+            android:authorities="${applicationId}.guncelleme"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/guncelleme_yollari" />
+        </provider>
         <service
             android:name="com.senfoni.indirici.IndirmeServisi"
             android:exported="false"

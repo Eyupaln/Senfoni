@@ -134,6 +134,7 @@ function sarkiListesiHTML(sarkilar, { album = "", baslik = "Şarkılar" } = {}) 
     ${oge("/indirmeler", IKON.indir, "İndirmeler")}
     ${oge("/listelerim", IKON.liste, "Çalma Listelerim")}
     ${oge("/playlistlerim", IKON.liste, "YouTube Playlistlerim")}
+    ${mobilMi() ? `<button type="button" class="profil-oge" role="menuitem" tabindex="-1" data-android-guncelle>${IKON.indir}<span>Güncellemeleri denetle</span></button>` : ""}
     ${alt}
   </div>
 </div>`;

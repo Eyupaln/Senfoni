@@ -80,6 +80,13 @@ npx @tauri-apps/cli@2 android build --apk --debug --target aarch64   # çoğu g�
 ### Telefona kurulum
 USB hata ayıklama açıkken: `adb install -r <apk yolu>`. İlk çalmada Android 13+ bildirim iznini ister; vermezseniz çalma sürer ama bildirimde kontrol çıkmaz.
 
+### Android sürüm yayınlama
+Uygulama içi güncelleme, GitHub sürümlerinden `android-vX.Y.Z` etiketli en yüksek sürümü arar.
+1. `src-tauri/tauri.conf.json` ve `src-tauri/Cargo.toml` içindeki `version` değerini artırın (Android `versionCode` bundan türer; artmazsa kurulum "güncelleme" olmaz).
+2. Aynı imza anahtarıyla APK'yı derleyin.
+3. GitHub'da `android-vX.Y.Z` etiketiyle (taslak/önsürüm olmayan) bir sürüm oluşturup APK'yı asset olarak yükleyin (ör. `Senfoni-Android-ozel.apk`).
+4. Kullanıcılar açılışta (günde en çok bir kez) ya da profil menüsünde "Güncellemeleri denetle" ile yeni sürümü görür; ilk seferde "bilinmeyen kaynaklardan yükleme" izni istenir.
+
 ### Mobilde olmayanlar
 İndirme/çevrimdışı kütüphane (yt-dlp/ffmpeg yok), Google ile giriş, mini oynatıcı, sistem tepsisi ve görev çubuğu, otomatik güncelleme (güncellemeyi dağıtım kanalınız yapar). Bu komutlar `src-tauri/src/mobil.rs` içinde zararsız karşılıklarla kayıtlıdır (bkz. API.md).
 
