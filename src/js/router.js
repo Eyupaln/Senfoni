@@ -4,6 +4,9 @@
 // Rotalar: #/  #/ara?q=..&cc=1&sayfa=..  #/playlist?url=..  #/playlistlerim  #/begenilenler
 //          #/son-dinlenenler  #/indirmeler  #/telefon (yalnız mobil)
 
+// Mobil (Android) arayüzünde mi? platform.js <html class="mobil"> ekler.
+const mobilMi = () => document.documentElement.classList.contains("mobil");
+
 // _sarki.html makrosunun karşılığı: şarkı listesi (başlık + sütunlar + kartlar). Tüm metinler kaçışlı.
 // Kart işaretlemesi oynatici.js'teki sarkiSatiriHTML'den gelir (sarkiSatiriOlustur ile aynı).
 // album: ALBÜM sütununda gösterilecek metin (playlist sayfasında playlist adı). Yoksa ve hiçbir
@@ -127,7 +130,7 @@ function sarkiListesiHTML(sarkilar, { album = "", baslik = "Şarkılar" } = {}) 
   <div class="profil-menu" id="profil-menu" role="menu" aria-labelledby="profil-dugme">
     ${ust}
     ${oge("/son-dinlenenler", IKON.gecmis, "Son Dinlenenler")}
-    ${mobilMi ? oge("/telefon", IKON.liste, "Telefondaki müzikler") : ""}
+    ${mobilMi() ? oge("/telefon", IKON.liste, "Telefondaki müzikler") : ""}
     ${oge("/indirmeler", IKON.indir, "İndirmeler")}
     ${oge("/listelerim", IKON.liste, "Çalma Listelerim")}
     ${oge("/playlistlerim", IKON.liste, "YouTube Playlistlerim")}
@@ -392,7 +395,7 @@ function sarkiListesiHTML(sarkilar, { album = "", baslik = "Şarkılar" } = {}) 
   <div id="ana-kutuphanem-liste" class="kutuphane-izgara"></div>
 </section>
 
-${mobilMi ? `<section class="ana-gecmis telefon-ana">
+${mobilMi() ? `<section class="ana-gecmis telefon-ana">
   <div class="ana-gecmis-ust">
     <h2>Telefondaki müzikler</h2>
     <a href="#/telefon" class="ana-gecmis-tumu">Aç →</a>
