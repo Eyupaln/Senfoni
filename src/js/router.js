@@ -303,10 +303,15 @@ function sarkiListesiHTML(sarkilar) {
   }
 
   async function girisDurumuYenile() {
-    try {
-      girisDurumu = await invoke("giris_durumu");
-    } catch {
-      // Durum alınamazsa giriş düğmesi gösterilmez
+    // Açılışta ilk çağrı başarısız olursa birkaç kez yeniden dene ("Hesap"ta takılı kalmasın)
+    for (let deneme = 0; deneme < 6; deneme++) {
+      try {
+        girisDurumu = await invoke("giris_durumu");
+        break;
+      } catch (h) {
+        console.warn("Giriş durumu alınamadı, yeniden denenecek", h);
+        await new Promise((r) => setTimeout(r, 500));
+      }
     }
     ustBariCiz();
     anaGirisCiz();

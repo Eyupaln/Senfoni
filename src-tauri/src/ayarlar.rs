@@ -6,11 +6,20 @@
 //!   2. %APPDATA%\Senfoni\.env   (yoksa boş bir şablon oluşturulur)
 //! Ortam değişkenleri .env'deki değerlerden önceliklidir.
 
-use once_cell::sync::{Lazy, OnceCell};
+use once_cell::sync::Lazy;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-static ENV: OnceCell<HashMap<String, String>> = OnceCell::new();
+/// .env ilk kullanımda yüklenir: bir komut setup'tan önce çalışsa bile ayarlar boş kalmaz.
+static ENV: Lazy<HashMap<String, String>> = Lazy::new(|| {
+    let mut harita = HashMap::new();
+    if let Ok(iter) = dotenvy::from_path_iter(env_yolu()) {
+        for (k, v) in iter.flatten() {
+            harita.insert(k, v);
+        }
+    }
+    harita
+});
 
 const ENV_SABLON: &str = "# Senfoni ayarları\n\
 # YouTube Data API anahtarı (arama ve herkese açık playlistler için)\n\
@@ -50,13 +59,7 @@ pub fn env_yolu() -> PathBuf {
 
 /// .env dosyasını hafızaya yükler. Uygulama açılırken bir kez çağrılır.
 pub fn yukle() {
-    let mut harita = HashMap::new();
-    if let Ok(iter) = dotenvy::from_path_iter(env_yolu()) {
-        for (k, v) in iter.flatten() {
-            harita.insert(k, v);
-        }
-    }
-    let _ = ENV.set(harita);
+    Lazy::force(&ENV);
 }
 
 /// Bir ayarı döndürür; boş değerler yok sayılır.
@@ -66,8 +69,7 @@ pub fn ayar(anahtar: &str) -> Option<String> {
             return Some(v.trim().to_string());
         }
     }
-    ENV.get_or_init(HashMap::new)
-        .get(anahtar)
+    ENV.get(anahtar)
         .map(|v| v.trim().to_string())
         .filter(|v| !v.is_empty())
 }
