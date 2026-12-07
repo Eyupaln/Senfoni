@@ -442,6 +442,21 @@
 
   window.addEventListener("sayfa-yuklendi", hepsiniCiz);
   window.addEventListener("listeler-degisti", hepsiniCiz);
+  // İndirilen dosya silinince çalma listelerinden de çıkar
+  window.addEventListener("indirme-silindi", (e) => {
+    const ad = e.detail && e.detail.ad;
+    if (!ad) return;
+    const veri = oku();
+    let degisti = false;
+    veri.forEach((l) => {
+      const kalan = l.sarkilar.filter((s) => s.yerel !== ad);
+      if (kalan.length !== l.sarkilar.length) {
+        l.sarkilar = kalan;
+        degisti = true;
+      }
+    });
+    if (degisti) yaz(veri);
+  });
   window.addEventListener("storage", (e) => { if (e.key === ANAHTAR) hepsiniCiz(); });
 
   // ⋯ menüsünden gelen işlemler (kutuphane.js çağırır)

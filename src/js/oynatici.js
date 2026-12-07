@@ -37,14 +37,17 @@ function calmaDurumuGoster(caliyor) {
 // Tepsi menüsü Rust'ta durur; komutlar "tepsi-komut" olayıyla gelir, çalma durumu
 // "tepsi_durum" komutuyla gider (menüdeki Oynat/Duraklat yazısı ve simge ipucu için).
 let tepsiSonDurum = "";
-function tepsiDurumBildir(caliyor) {
+function tepsiDurumBildir(caliyor, s) {
   const T = window.__TAURI__;
   if (!T || !T.core) return;
-  const baslik = (el("calan-baslik") && el("calan-baslik").textContent) || "";
-  const anahtar = `${caliyor ? 1 : 0}|${baslik}`;
+  const sarki = s || (typeof kuyruk !== "undefined" && kuyruk[sira]) || null;
+  const baslik = (s ? s.baslik : el("calan-baslik") && el("calan-baslik").textContent) || "";
+  const kanal = (s ? s.kanal : el("calan-kanal") && el("calan-kanal").textContent) || "";
+  const kapak = sarki && typeof sarki.kapak === "string" && sarki.kapak.startsWith("http") ? sarki.kapak : "";
+  const anahtar = `${caliyor ? 1 : 0}|${baslik}|${kanal}|${kapak}`;
   if (anahtar === tepsiSonDurum) return;
   tepsiSonDurum = anahtar;
-  T.core.invoke("tepsi_durum", { caliyor: !!caliyor, baslik }).catch(() => {});
+  T.core.invoke("tepsi_durum", { caliyor: !!caliyor, baslik, kanal, kapak }).catch(() => {});
 }
 
 (function tepsiKoprusuKur() {
@@ -240,7 +243,7 @@ function calanBilgisiniGoster(s) {
   el("calan-kapak").src = guvenliAdres(s.kapak) || "ikon.svg";
   document.title = `${s.baslik || "Senfoni"} · Senfoni`;
   calanIndirGuncelle(s);
-  tepsiDurumBildir(document.body.classList.contains("muzik-caliyor"));
+  tepsiDurumBildir(document.body.classList.contains("muzik-caliyor"), s);
   vurgula();
   kilitEkrani(s);
   window.dispatchEvent(new CustomEvent("sarki-degisti", { detail: s }));
@@ -297,6 +300,29 @@ function yerelBirak() {
   dengelemeAd = null;
   sesBaglaminiDuraklat(); // YouTube çalarken ses zinciri boşuna çalışmasın
   eqPanelDurumGuncelle();
+}
+
+// Silinecek yerel dosya oynatıcıda yüklüyse: durdur, kaynağı bırak (Windows "dosya kullanımda" demesin)
+// ve dosyayı kuyruktan çıkar.
+function yerelDosyaBirak(ad) {
+  if (yerelMod && kuyruk[sira]?.yerel === ad) {
+    yerelIstekNo++;
+    yerelSes.pause();
+    yerelSes.removeAttribute("src");
+    yerelSes.load();
+    calmaDurumuGoster(false);
+  }
+  const cal = kuyruk[sira];
+  for (let i = kuyruk.length - 1; i >= 0; i--) {
+    if (kuyruk[i].yerel === ad && kuyruk[i] !== cal) {
+      kuyruk.splice(i, 1);
+      if (i < sira) sira--;
+    }
+  }
+  for (let i = orjinalKuyruk.length - 1; i >= 0; i--) {
+    if (orjinalKuyruk[i].yerel === ad && orjinalKuyruk[i] !== cal) orjinalKuyruk.splice(i, 1);
+  }
+  kuyrukDegisti();
 }
 
 const caliyorMu = () =>
@@ -756,6 +782,8 @@ function vurgula() {
 }
 
 // Sistem medya tuşları / Windows medya kutusu: şarkı adı ve ileri/geri
+// Not: Windows'ta asıl medya paneli yayını Rust/souvlaki'den (tepsi_durum) yapılır;
+// bu kod tarayıcıda yedek olarak kalır, zararsızdır.
 function kilitEkrani(s) {
   if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
   try {
@@ -819,7 +847,7 @@ document.addEventListener("click", (e) => {
   }
   // İndirilmiş dosya kartı / satırı: aynı listedeki dosyaları sıraya alıp oynatıcıda çal
   const yerelOge = e.target.closest("main [data-yerel]:not(.sarki), main .dosya-satiri");
-  if (yerelOge && !e.target.closest(".dosya-indir")) {
+  if (yerelOge && !e.target.closest(".dosya-indir, .dosya-sil-alan")) {
     e.preventDefault();
     const ogeler = [...yerelOge.parentElement.children].filter((o) => yerelAdi(o));
     dogrudanTiklandi = true;

@@ -36,3 +36,18 @@ URI'si olarak eklenmelidir; "Desktop app" türünde gerekmez.
 ## Sürümler
 - v1.0.0 — Python/Flask sürümü (depoda `main` dalı)
 - v2.0.0 — Rust + Tauri v2 masaüstü sürümü (depoda `tauri` dalı)
+
+## Otomatik güncelleme ve sürüm yayınlama
+
+Uygulama açılışta (ve tepsi menüsündeki "Güncellemeleri Denetle" ile) `https://github.com/Eyupaln/Senfoni/releases/latest/download/latest.json` adresini denetler; yeni sürüm varsa "Güncelle" şeridi çıkar.
+
+Yeni sürüm yayınlamak için:
+1. `src-tauri/tauri.conf.json` ve `src-tauri/Cargo.toml` içindeki sürümü yükselt (ör. 0.2.0).
+2. İmza anahtarıyla derle (özel anahtar `%USERPROFILE%\.tauri\senfoni.key`, **repoya konmaz, yedeğini sakla**):
+   ```powershell
+   $env:TAURI_SIGNING_PRIVATE_KEY = Get-Content "$env:USERPROFILE\.tauri\senfoni.key" -Raw
+   $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = ""
+   cd src-tauri; npx @tauri-apps/cli@2 build --bundles nsis
+   ```
+3. `.\scripts\latest-json.ps1 -Surum 0.2.0 -Notlar "..."` ile `latest.json` üret.
+4. GitHub'da `v0.2.0` sürümü aç; `Senfoni_0.2.0_x64-setup.exe` ve `latest.json` dosyalarını yükle.

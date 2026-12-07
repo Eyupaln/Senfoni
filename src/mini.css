@@ -1,0 +1,25 @@
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; width: 100%; height: 100%; overflow: hidden;
+  background: #14121D; color: #f4f2fb;
+  font-family: system-ui, "Segoe UI", sans-serif; font-size: 13px;
+  user-select: none; -webkit-user-select: none; cursor: default;
+}
+body { border: 1px solid #2c2a35; border-radius: 10px; }
+::-webkit-scrollbar { display: none; }
+.bar { display: flex; align-items: center; height: 100%; padding: 0 6px 0 12px; gap: 6px; }
+.metin { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+.kayan { display: inline-block; font-weight: 600; padding-right: 0; }
+.kayan.kay { padding-right: 40px; animation: kay var(--sure, 10s) linear infinite; }
+@keyframes kay { from { transform: translateX(0); } to { transform: translateX(var(--mesafe, -100px)); } }
+.dugmeler { display: flex; align-items: center; gap: 0; flex: none; }
+button {
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: #f4f2fb; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+button:hover { background: #2c2a35; }
+button.ana { background: #6546e8; }
+button.ana:hover { background: #7a5ef0; }
+button.kucuk { width: 22px; height: 22px; margin-left: 4px; color: #a9a5ba; }
+svg[hidden] { display: none; }

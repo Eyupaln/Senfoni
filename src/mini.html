@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Senfoni Mini</title>
+<link rel="stylesheet" href="mini.css">
+</head>
+<body>
+<div class="bar" data-tauri-drag-region>
+  <div class="metin" id="metin" data-tauri-drag-region>
+    <span class="kayan" id="baslik" data-tauri-drag-region>Senfoni</span>
+  </div>
+  <div class="dugmeler">
+    <button id="onceki" title="Önceki" aria-label="Önceki">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M6 6h2v12H6zM9.5 12 18 18V6z"/></svg>
+    </button>
+    <button id="oynat" class="ana" title="Oynat / Duraklat" aria-label="Oynat / Duraklat">
+      <svg id="ikon-oynat" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+      <svg id="ikon-duraklat" viewBox="0 0 24 24" width="20" height="20" hidden><path fill="currentColor" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+    </button>
+    <button id="sonraki" title="Sonraki" aria-label="Sonraki">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+    </button>
+    <button id="kapat" class="kucuk" title="Kapat" aria-label="Kapat">
+      <svg viewBox="0 0 24 24" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+</div>
+<script src="js/mini.js"></script>
+</body>
+</html>

@@ -187,5 +187,19 @@
   window.addEventListener("kuyruk-degisti", ciz);
   window.addEventListener("sarki-degisti", ciz);
 
+  // ---------- Mini oynatıcı düğmesi (alt çubuk) ----------
+  const miniDugme = document.getElementById("mini-dugme");
+  const T = window.__TAURI__;
+  if (miniDugme && T && T.core) {
+    const miniGoster = (acik) => {
+      miniDugme.classList.toggle("aktif", !!acik);
+      miniDugme.setAttribute("aria-pressed", String(!!acik));
+      miniDugme.title = acik ? "Mini oynatıcıyı kapat" : "Mini oynatıcı";
+    };
+    miniDugme.addEventListener("click", () => T.core.invoke("mini_degistir").catch(() => {}));
+    T.event.listen("mini-acik", (e) => miniGoster(e.payload));
+    T.core.invoke("mini_acik_mi").then(miniGoster).catch(() => {});
+  }
+
   window.SenfoniSiradaki = { ac, kapat, ciz };
 })();

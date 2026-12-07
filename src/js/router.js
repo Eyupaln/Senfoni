@@ -32,7 +32,6 @@ function sarkiListesiHTML(sarkilar, { album = "", baslik = "Şarkılar" } = {}) 
   let ilkCizim = true;
   let girisSuruyor = false;
 
-  const ONERILER = ["Lofi", "Türkçe pop", "Rock", "Klasik müzik", "Jazz", "Çalışma müziği", "Rap", "Akustik"];
   const hataHTML = (h) => `<div class="hata-kutusu">${esc(hataMetni(h))}</div>`;
   const googleDugmesi = (buyuk) =>
     `<a href="#/" class="giris-butonu${buyuk ? " buyuk" : ""}" data-google-giris title="Google ile giriş yap, playlistlerin otomatik gelsin"><img src="tasarim/google-giris.svg" alt="Google ile giriş yap"></a>`;
@@ -363,7 +362,6 @@ function sarkiListesiHTML(sarkilar, { album = "", baslik = "Şarkılar" } = {}) 
   // Her sayfa { baslik, html, hata? } döndürür.
 
   function anaSayfa() {
-    const cipler = ONERILER.map((s) => `<a class="filtre" href="${esc(hashAdres("/ara", { q: s }))}">${esc(s)}</a>`).join("");
     return {
       baslik: "",
       html: `
@@ -403,17 +401,7 @@ function sarkiListesiHTML(sarkilar, { album = "", baslik = "Şarkılar" } = {}) 
   </div>
   <div id="ana-indirilenler-liste" class="indirilen-kartlar"></div>
 </section>
-
-<section class="oneri">
-  <h2>Ne dinlemek istersin?</h2>
-  <div class="oneri-cipler">${cipler}</div>
-</section>
-
-<section class="ozellikler">
-  <div class="ozellik"><div class="ozellik-ikon">🔗</div><h3>Playlist yapıştır</h3><p>YouTube playlist linkini yapıştır, şarkılar kapak ve süreyle sıralansın.</p></div>
-  <div class="ozellik"><div class="ozellik-ikon">🔍</div><h3>Ara ve dinle</h3><p>Şarkı veya sanatçı ara, uygulamadan çıkmadan çal.</p></div>
-  <div class="ozellik"><div class="ozellik-ikon">🔀</div><h3>Kesintisiz müzik</h3><p>Karıştır, tekrarla. Sayfa değişse de müzik durmaz.</p></div>
-</section>`,
+`,
     };
   }
 

@@ -73,7 +73,12 @@ Ayarlar `%APPDATA%\Senfoni\ayarlar.json`, ölçümler `%APPDATA%\Senfoni\ses_sev
 ## Sistem tepsisi ve medya tuşları (`src-tauri/src/lib.rs`)
 - Pencerenin X'i uygulamayı kapatmaz, tepsiye indirir (müzik/indirmeler sürer); `tepsiye-indi` olayı yayılır.
 - Tepsi menüsü: Uygulamayı Göster · Oynat/Duraklat · Sonraki Şarkı · Tamamen Çıkış Yap (indirmeyi durdurup `app.exit`).
-- `tepsi_durum { caliyor, baslik }` — arayüz çalma durumunu bildirir (menü yazısı + simge ipucu).
-- `tepsi-komut` olayı (`oynat-duraklat` | `sonraki` | `onceki`) — tepsi menüsü ve global Sonraki/Önceki medya tuşları arayüze bunu yollar.
-  Oynat/Duraklat tuşunu WebView2 Media Session ile kendisi yönetir.
+- `tepsi_durum { caliyor, baslik, kanal, kapak }` — arayüz çalma durumunu bildirir: menü yazısı + simge ipucu; ayrıca Windows medya paneline (SMTC) başlık/sanatçı(kanal)/kapak (yalnızca `http` ile başlıyorsa) ve çalıyor/duruyor/durdu (başlık boşsa) durumu yazılır. Metadata yalnızca başlık/kanal/kapak değişince yenilenir.
+- Medya paneli ve klavye medya tuşları ana süreçten `souvlaki` ile yayınlanır (AppUserModelID `com.senfoni.app`; panelde "Bilinmeyen uygulama" yerine "Senfoni" görünür). WebView2'nin kendi Media Session / donanım medya tuşu işlemesi `additionalBrowserArgs` (`tauri.conf.json`, iki pencerede aynı) ile `HardwareMediaKeyHandling,MediaSessionService` kapatılarak devre dışıdır; global-shortcut eklentisi kullanılmaz.
+- `tepsi-komut` olayı (`oynat-duraklat` | `sonraki` | `onceki`) — tepsi menüsü ve SMTC (medya paneli/klavye tuşları) arayüze bunu yollar. SMTC Play/Pause olayları çalma durumuna göre yalnızca gerekirse tetiklenir.
 - Tek kopya (single-instance): ikinci başlatma gizli pencereyi geri getirir.
+
+## Mini oynatıcı (`src-tauri/src/mini.rs`, `src/mini.html`, `src/js/mini.js`)
+- Tepsi menüsü "Mini Oynatıcıyı Göster / Gizle" `mini` etiketli 340x48 çerçevesiz, her zaman üstte, görev çubuğunda görünmeyen pencereyi açar/kapatır; birincil monitörün çalışma alanında sol alt köşeye (12 px boşluk) yerleşir.
+- `mini_komut { komut }` (`onceki` | `oynat-duraklat` | `sonraki`) → `tepsi-komut` olayını yayar. `mini_durum_al` → son `{caliyor, baslik, kanal}`.
+- `tepsi_durum` her çağrıldığında `mini-durum` olayı `{caliyor, baslik, kanal}` ile mini pencereye gönderilir. Başlık uzunsa yatay kayar. Pencere sürüklenebilir; ✕ kapatır.

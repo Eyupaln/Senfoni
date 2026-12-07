@@ -11,6 +11,7 @@
     "windows": [
       {
         "label": "splashscreen",
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,HardwareMediaKeyHandling,MediaSessionService",
         "title": "Senfoni",
         "url": "acilis.html",
         "width": 420,
@@ -25,6 +26,7 @@
       },
       {
         "label": "main",
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,HardwareMediaKeyHandling,MediaSessionService",
         "visible": false,
         "title": "Senfoni",
         "width": 1280,
@@ -46,6 +48,14 @@
     "active": true,
     "targets": ["nsis"],
     "icon": ["icons/icon.ico"],
-    "externalBin": ["binaries/yt-dlp", "binaries/ffmpeg"]
+    "externalBin": ["binaries/yt-dlp", "binaries/ffmpeg"],
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDRFNjMwNThDRERGMjdBQTEKUldTaGV2TGRqQVZqVG1oWjlmN3BZRmpvczdRK01FdS9ubWE4QkxoMHNoMzBYWThCZkt1M3p2L1AK",
+      "endpoints": ["https://github.com/Eyupaln/Senfoni/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
   }
 }

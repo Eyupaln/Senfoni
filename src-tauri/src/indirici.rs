@@ -873,6 +873,61 @@ pub async fn dosya_yolu(ad: String) -> Result<String, String> {
     }
 }
 
+/// Dosyayı Windows Geri Dönüşüm Kutusu'na gönderir (olmazsa kalıcı siler).
+#[cfg(windows)]
+fn geri_donusume_gonder(yol: &Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::Shell::{
+        SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FO_DELETE,
+        SHFILEOPSTRUCTW,
+    };
+    // Çift sıfırla biten yol listesi
+    let mut ham: Vec<u16> = yol.as_os_str().encode_wide().collect();
+    ham.push(0);
+    ham.push(0);
+    let mut islem: SHFILEOPSTRUCTW = unsafe { std::mem::zeroed() };
+    islem.wFunc = FO_DELETE;
+    islem.pFrom = ham.as_ptr();
+    islem.fFlags = (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT) as u16;
+    let kod = unsafe { SHFileOperationW(&mut islem) };
+    if kod == 0 && islem.fAnyOperationsAborted == 0 && !yol.exists() {
+        Ok(())
+    } else {
+        Err(format!("Geri Dönüşüm Kutusu'na gönderilemedi (kod {kod})."))
+    }
+}
+
+#[cfg(not(windows))]
+fn geri_donusume_gonder(_yol: &Path) -> Result<(), String> {
+    Err("Geri Dönüşüm Kutusu desteklenmiyor.".into())
+}
+
+/// İndirme klasöründeki bir ses dosyasını siler. Klasör dışındaki yolları reddeder.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn delete_downloaded_file(file_path: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let istenen = std::fs::canonicalize(&file_path).map_err(|_| "Dosya bulunamadı.".to_string())?;
+        let kok = std::fs::canonicalize(klasor()).map_err(|_| "İndirme klasörü bulunamadı.".to_string())?;
+        // Yalnızca klasörün doğrudan içindeki dosyalar (alt klasör / sembolik kaçış yok)
+        if istenen.parent() != Some(kok.as_path()) || !istenen.is_file() {
+            return Err("Yalnızca indirme klasöründeki dosyalar silinebilir.".to_string());
+        }
+        let ad = istenen
+            .file_name()
+            .map(|a| a.to_string_lossy().to_string())
+            .unwrap_or_default();
+        if !ses_dosyasi_mi(&ad, &istenen) {
+            return Err("Bu bir ses dosyası değil.".to_string());
+        }
+        if geri_donusume_gonder(&istenen).is_err() {
+            std::fs::remove_file(&istenen).map_err(|e| format!("Dosya silinemedi: {e}"))?;
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 // ---------------------------------------------------------------------------
 // Uçtan uca test (gerçek indirme; `cargo test --lib indirici -- --ignored --nocapture`)
 // ---------------------------------------------------------------------------

@@ -1231,3 +1231,24 @@ body.suruklenirken-sayfa { user-select: none; cursor: grabbing; }
 @media (min-width: 1100px) {
   body.siradaki-acik main { padding-right: 404px; transition: padding-right .2s ease; }
 }
+
+/* Mini oynatıcı düğmesi: açıkken mor */
+.oynatici-sag .mini-dugme.aktif { color: var(--vurgu); background: rgba(101, 70, 232, .22); }
+
+/* Klasördeki dosyalar: sil düğmesi / onayı */
+.dosya-sil-alan { display: inline-flex; align-items: center; gap: 6px; flex: none; margin-left: auto; }
+.dosya-sil-alan .liste-dugme { padding: 4px 10px; font-size: 13px; }
+.dosya-sil { color: var(--soluk); }
+.dosya-sil:hover { color: var(--hata); }
+
+/* Uyku zamanlayıcısı */
+.oynatici-sag .uyku-dugme.aktif { color: var(--vurgu); background: rgba(101,70,232,.22); }
+.uyku-menu { z-index: 60; min-width: 180px; }
+
+/* Güncelleme şeridi */
+.guncelleme-seridi {
+  position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 70;
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+  background: var(--yuzey); border: 1px solid var(--vurgu); border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .5); font-size: 14px;
+}

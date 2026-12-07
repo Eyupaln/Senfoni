@@ -524,6 +524,57 @@
     begenilenlerSayfasiniCiz();
   }
 
+  // İndirilen dosya silinince onu gösteren beğenileri kaldır (dosya artık çalınamaz)
+  window.addEventListener("indirme-silindi", (e) => {
+    const ad = e.detail && e.detail.ad;
+    if (!ad) return;
+    const veri = oku();
+    const kalan = veri.begenilenler.filter((b) => b.yerel !== ad);
+    if (kalan.length === veri.begenilenler.length) return;
+    veri.begenilenler = kalan;
+    yaz(veri);
+  });
+
+  // Açılışta bir kez: klasörde artık olmayan indirilmiş dosyalara bağlı beğeni ve liste kayıtlarını ayıkla.
+  // Klasör okunamıyor / boş görünüyorsa (ör. çıkarılmış disk) hiçbir şey silinmez.
+  async function yetimleriTemizle() {
+    try {
+      const veri = await window.__TAURI__.core.invoke("indirmeler_dosyalar");
+      const adlar = new Set(((veri && veri.dosyalar) || []).map((d) => d.ad));
+      if (!adlar.size) return;
+      const yok = (s) => s && s.yerel && !adlar.has(s.yerel);
+      let silinen = 0;
+      const k = oku();
+      const kalanB = k.begenilenler.filter((s) => !yok(s));
+      if (kalanB.length !== k.begenilenler.length) {
+        silinen += k.begenilenler.length - kalanB.length;
+        k.begenilenler = kalanB;
+        yaz(k);
+      }
+      const ham = JSON.parse(localStorage.getItem("senfoni_listeler") || "[]");
+      if (Array.isArray(ham)) {
+        let degisti = false;
+        ham.forEach((l) => {
+          if (!l || !Array.isArray(l.sarkilar)) return;
+          const kalan = l.sarkilar.filter((s) => !yok(s));
+          if (kalan.length !== l.sarkilar.length) {
+            silinen += l.sarkilar.length - kalan.length;
+            l.sarkilar = kalan;
+            degisti = true;
+          }
+        });
+        if (degisti) {
+          localStorage.setItem("senfoni_listeler", JSON.stringify(ham));
+          window.dispatchEvent(new Event("listeler-degisti"));
+        }
+      }
+      if (silinen) calmaBildir(`Dosyası olmayan ${silinen} kayıt kütüphaneden temizlendi`);
+    } catch {
+      // Klasör okunamadı: dokunma
+    }
+  }
+  setTimeout(yetimleriTemizle, 3000);
+
   window.addEventListener("sayfa-yuklendi", hepsiniGuncelle);
   window.addEventListener("listeler-degisti", anaSayfayiCiz);
   // Bir indirme bitince ana sayfadaki "İndirdiklerim" kartları tazelensin

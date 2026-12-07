@@ -420,7 +420,56 @@ function dosyaSatiri(dosya) {
   const uzanti = (String(dosya.ad).match(/\.([a-z0-9]{1,5})$/i) || [])[1];
   if (uzanti) satir.append(eleman("span", "dosya-rozet", uzanti.toUpperCase()));
   satir.append(eleman("span", "dosya-boyut", boyutMetni(dosya.boyut)));
+  satir.append(silAlani(dosya.ad));
   return satir;
+}
+
+// Çöp kutusu düğmesi; tıklayınca aynı yerde "Sil / İptal" onayına döner
+function silAlani(ad) {
+  const alan = eleman("span", "dosya-sil-alan");
+  const dugme = eleman("button", "satir-ikon dosya-sil");
+  dugme.type = "button";
+  dugme.dataset.dosyaSil = "";
+  dugme.title = "Sil";
+  dugme.setAttribute("aria-label", `Sil: ${ad}`);
+  dugme.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+  alan.append(dugme);
+  return alan;
+}
+
+function silOnayiGoster(alan, goster) {
+  alan.textContent = "";
+  if (!goster) {
+    const satir = alan.closest(".dosya-satiri");
+    alan.replaceWith(silAlani(satir.querySelector(".dosya-ad").title));
+    return;
+  }
+  const evet = eleman("button", "liste-dugme tehlike", "Sil");
+  evet.type = "button";
+  evet.dataset.dosyaSilOnay = "";
+  const hayir = eleman("button", "liste-dugme", "İptal");
+  hayir.type = "button";
+  hayir.dataset.dosyaSilIptal = "";
+  alan.append(evet, hayir);
+  evet.focus({ preventScroll: true });
+}
+
+async function dosyaSil(alan) {
+  const ad = alan.closest(".dosya-satiri").querySelector(".dosya-ad").title;
+  alan.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  try {
+    const yol = await invoke("dosya_yolu", { ad });
+    if (typeof yerelDosyaBirak === "function") yerelDosyaBirak(ad);
+    await invoke("delete_downloaded_file", { file_path: yol });
+    bildir(`Silindi: ${ad}`);
+    sonDosyaImzasi = null;
+    await dosyalariCiz(true);
+    yenile();
+    window.dispatchEvent(new CustomEvent("indirme-silindi", { detail: { ad } }));
+  } catch (hata) {
+    bildir(hataMetni(hata) || "Dosya silinemedi.", true);
+    if (alan.isConnected) silOnayiGoster(alan, false);
+  }
 }
 
 // ---------- İndirme kalitesi ayarı (İndirmeler sayfası) ----------
@@ -603,6 +652,24 @@ document.addEventListener("click", (e) => {
   if (secMod) {
     e.preventDefault();
     secimModuDegistir(secMod);
+    return;
+  }
+  const silBtn = e.target.closest("[data-dosya-sil]");
+  if (silBtn) {
+    e.preventDefault();
+    silOnayiGoster(silBtn.closest(".dosya-sil-alan"), true);
+    return;
+  }
+  const silOnay = e.target.closest("[data-dosya-sil-onay]");
+  if (silOnay) {
+    e.preventDefault();
+    dosyaSil(silOnay.closest(".dosya-sil-alan"));
+    return;
+  }
+  const silIptal = e.target.closest("[data-dosya-sil-iptal]");
+  if (silIptal) {
+    e.preventDefault();
+    silOnayiGoster(silIptal.closest(".dosya-sil-alan"), false);
     return;
   }
   if (e.target.closest("[data-klasor-ac]")) {
