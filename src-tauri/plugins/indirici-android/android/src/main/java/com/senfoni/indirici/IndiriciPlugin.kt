@@ -204,7 +204,7 @@ class IndiriciPlugin(private val activity: Activity) : Plugin(activity) {
             " AND ${MediaStore.Audio.Media.IS_ALARM} = 0" +
             " AND ${MediaStore.Audio.Media.DURATION} > 30000"
         val imlec = activity.contentResolver.query(
-            kaynak, kolonlar, kosul, null, "${MediaStore.Audio.Media.TITLE} COLLATE LOCALIZED ASC"
+            kaynak, kolonlar, kosul, null, "${MediaStore.Audio.Media.TITLE} ASC"
         )
         imlec?.use { c ->
             val iId = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
