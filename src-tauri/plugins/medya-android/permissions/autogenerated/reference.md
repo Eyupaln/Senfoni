@@ -8,6 +8,7 @@ Medya bildirimi komutlarina izin verir
 - `allow-medya-durdur`
 - `allow-register-listener`
 - `allow-remove-listener`
+- `allow-medya-tani`
 
 ## Permission Table
 
@@ -66,6 +67,32 @@ Enables the medya_guncelle command without any pre-configured scope.
 <td>
 
 Denies the medya_guncelle command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`medya-android:allow-medya-tani`
+
+</td>
+<td>
+
+Enables the medya_tani command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`medya-android:deny-medya-tani`
+
+</td>
+<td>
+
+Denies the medya_tani command without any pre-configured scope.
 
 </td>
 </tr>

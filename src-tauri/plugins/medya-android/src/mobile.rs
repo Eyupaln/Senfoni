@@ -36,6 +36,12 @@ impl<R: Runtime> Medya<R> {
             .map_err(Into::into)
     }
 
+    pub fn tani(&self) -> crate::Result<serde_json::Value> {
+        self.0
+            .run_mobile_plugin::<serde_json::Value>("medyaTani", ())
+            .map_err(Into::into)
+    }
+
     pub fn durdur(&self) -> crate::Result<()> {
         self.0
             .run_mobile_plugin::<Bos>("medyaDurdur", ())

@@ -1450,3 +1450,8 @@ body.suruklenirken-sayfa { user-select: none; cursor: grabbing; }
   .mobil .ses { display: none; } /* Ses: cihazın ses tuşları */
   .mobil .siradaki-panel { padding-bottom: env(safe-area-inset-bottom); }
 }
+
+/* Mobil: Google giriş düğmesi dokunma hedefi + bekleme penceresi */
+.mobil .giris-butonu { min-height: 44px; align-items: center; }
+.mobil .giris-bekleme-ic { max-width: calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+.giris-bekleme-vazgec { margin-top: 14px; min-height: 44px; padding: 0 22px; border: 1px solid var(--cizgi); border-radius: 22px; background: var(--yuzey-2); color: var(--yazi); font: 15px var(--yazi-tipi); cursor: pointer; }

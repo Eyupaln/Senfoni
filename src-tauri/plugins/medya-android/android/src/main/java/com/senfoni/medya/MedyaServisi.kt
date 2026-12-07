@@ -28,9 +28,16 @@ class MedyaServisi : Service() {
         const val EYLEM_OYNAT_DURAKLAT = "com.senfoni.medya.OYNAT_DURAKLAT"
         const val EYLEM_SONRAKI = "com.senfoni.medya.SONRAKI"
         const val EYLEM_ONCEKI = "com.senfoni.medya.ONCEKI"
-        private const val KANAL = "senfoni_medya"
+        const val KANAL = "senfoni_medya_v2"
+        private const val ESKI_KANAL = "senfoni_medya"
         private const val BILDIRIM_ID = 4711
 
+        // Tani (medyaTani) icin durum
+        @Volatile var servisHayatta: Boolean = false
+        @Volatile var oturumAktif: Boolean = false
+        @Volatile var onPlandaYayinlandi: Boolean = false
+        @Volatile var yayinSayisi: Int = 0
+        @Volatile var sonHata: String = ""
         @Volatile var caliyor: Boolean = false
         @Volatile var komutDinleyici: ((String) -> Unit)? = null
     }
@@ -48,21 +55,40 @@ class MedyaServisi : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        servisHayatta = true
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
+            // Kanal startForeground'dan ONCE kurulur. Yeni kimlik: eski kanal kullanici/sistem tarafindan kisilmis olabilir.
+            try { nm.deleteNotificationChannel(ESKI_KANAL) } catch (e: Exception) { }
             nm.createNotificationChannel(
-                NotificationChannel(KANAL, "Senfoni medya", NotificationManager.IMPORTANCE_LOW)
-                    .apply { setShowBadge(false) }
+                NotificationChannel(KANAL, "Senfoni medya", NotificationManager.IMPORTANCE_LOW).apply {
+                    setShowBadge(false)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                    description = "Calan sarki ve oynatma dugmeleri"
+                }
             )
         }
-        oturum = MediaSessionCompat(this, "Senfoni").apply {
-            setCallback(object : MediaSessionCompat.Callback() {
-                override fun onPlay() = komut("oynat-duraklat")
-                override fun onPause() = komut("oynat-duraklat")
-                override fun onSkipToNext() = komut("sonraki")
-                override fun onSkipToPrevious() = komut("onceki")
-            })
-            isActive = true
+        try {
+            oturum = MediaSessionCompat(this, "Senfoni").apply {
+                setCallback(object : MediaSessionCompat.Callback() {
+                    override fun onPlay() = komut("oynat-duraklat")
+                    override fun onPause() = komut("oynat-duraklat")
+                    override fun onSkipToNext() = komut("sonraki")
+                    override fun onSkipToPrevious() = komut("onceki")
+                })
+                packageManager.getLaunchIntentForPackage(packageName)?.let {
+                    setSessionActivity(
+                        PendingIntent.getActivity(
+                            this@MedyaServisi, 0, it,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                    )
+                }
+                isActive = true
+            }
+            oturumAktif = oturum?.isActive == true
+        } catch (e: Exception) {
+            sonHata = "MediaSession: ${e.javaClass.simpleName}: ${e.message}"
         }
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         kilit = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Senfoni:medya").apply {
@@ -79,11 +105,15 @@ class MedyaServisi : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            EYLEM_OYNAT_DURAKLAT -> komut("oynat-duraklat")
-            EYLEM_SONRAKI -> komut("sonraki")
-            EYLEM_ONCEKI -> komut("onceki")
-            else -> if (intent != null) guncelle(intent)
+        try {
+            when (intent?.action) {
+                EYLEM_OYNAT_DURAKLAT -> komut("oynat-duraklat")
+                EYLEM_SONRAKI -> komut("sonraki")
+                EYLEM_ONCEKI -> komut("onceki")
+                else -> if (intent != null) guncelle(intent)
+            }
+        } catch (e: Exception) {
+            sonHata = "komut: ${e.javaClass.simpleName}: ${e.message}"
         }
         // startForegroundService sonrasi 5 sn icinde startForeground zorunlu: her durumda bildirimi kur
         yayinla()
@@ -138,7 +168,32 @@ class MedyaServisi : Service() {
 
     private fun yayinla() {
         if (bitti) return
-        val o = oturum ?: return
+        try {
+            yayinlaAsil()
+        } catch (e: Exception) {
+            sonHata = "yayinla: ${e.javaClass.simpleName}: ${e.message}"
+            // Yine de 5 sn kurali icin en yalin bildirimle on plana gec
+            try {
+                val yalin = NotificationCompat.Builder(this, KANAL)
+                    .setSmallIcon(R.drawable.ic_stat_medya)
+                    .setContentTitle(if (baslik.isEmpty()) "Senfoni" else baslik)
+                    .build()
+                if (Build.VERSION.SDK_INT >= 29) {
+                    startForeground(BILDIRIM_ID, yalin, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                } else {
+                    startForeground(BILDIRIM_ID, yalin)
+                }
+            } catch (e2: Exception) {
+                sonHata += " | yalin: ${e2.javaClass.simpleName}: ${e2.message}"
+            }
+        }
+    }
+
+    private fun yayinlaAsil() {
+        val o = oturum
+        if (o == null) throw IllegalStateException("MediaSession yok")
+        if (!o.isActive) o.isActive = true
+        oturumAktif = o.isActive
         o.setMetadata(
             MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, baslik)
@@ -193,11 +248,16 @@ class MedyaServisi : Service() {
             } else {
                 startForeground(BILDIRIM_ID, n)
             }
+            onPlandaYayinlandi = true
+            yayinSayisi++
         } catch (e: Exception) {
             // Izin/Android 12+ kisitlamasi: servis cokmesin; bildirimi dogrudan yayinlamayi dene
+            sonHata = "startForeground: ${e.javaClass.simpleName}: ${e.message}"
+            onPlandaYayinlandi = false
             try {
                 (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(BILDIRIM_ID, n)
             } catch (e2: Exception) {
+                sonHata += " | notify: ${e2.javaClass.simpleName}: ${e2.message}"
             }
         }
         // Duraklatilinca bildirim kaydirilarak kapatilabilsin, servis on planda kalmasin
@@ -206,8 +266,17 @@ class MedyaServisi : Service() {
         }
     }
 
+    /** Android 15+: sure asimi olursa (mediaPlayback icin beklenmez) servis sessizce durur. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        sonHata = "onTimeout fgsType=$fgsType"
+        stopSelf()
+    }
+
     override fun onDestroy() {
         bitti = true
+        servisHayatta = false
+        oturumAktif = false
+        onPlandaYayinlandi = false
         caliyor = false
         if (wifiKilit?.isHeld == true) wifiKilit?.release()
         if (kilit?.isHeld == true) kilit?.release()

@@ -19,3 +19,8 @@ pub fn medya_guncelle<R: Runtime>(
 pub fn medya_durdur<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     app.state::<Medya<R>>().durdur().map_err(|e| e.to_string())
 }
+
+#[command]
+pub fn medya_tani<R: Runtime>(app: AppHandle<R>) -> Result<serde_json::Value, String> {
+    app.state::<Medya<R>>().tani().map_err(|e| e.to_string())
+}

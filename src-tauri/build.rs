@@ -1,7 +1,8 @@
 use std::io::Write;
 
-/// Android derlemesinde (yalnızca SENFONI_GOMULU_ENV verilirse) YOUTUBE_API_KEY, kaynak koda yazılmadan
-/// derleme anında XOR ile karıştırılıp OUT_DIR'e yazılır. Bu bir gizleme katmanıdır, gerçek koruma değildir:
+/// Android derlemesinde (yalnızca SENFONI_GOMULU_ENV verilirse) YOUTUBE_API_KEY, GOOGLE_CLIENT_ID ve
+/// GOOGLE_CLIENT_SECRET, kaynak koda yazılmadan derleme anında XOR ile karıştırılıp OUT_DIR'e yazılır
+/// (tek bayt dizisi: her satır ANAHTAR=deger). Bu bir gizleme katmanıdır, gerçek koruma değildir:
 /// yalnızca özel (herkese açık olmayan) dağıtımlar için kullanın.
 fn gomulu_anahtar_uret() {
     println!("cargo:rerun-if-env-changed=SENFONI_GOMULU_ENV");
@@ -11,9 +12,17 @@ fn gomulu_anahtar_uret() {
         if let Ok(yol) = std::env::var("SENFONI_GOMULU_ENV") {
             println!("cargo:rerun-if-changed={yol}");
             if let Ok(metin) = std::fs::read_to_string(&yol) {
+                const ANAHTARLAR: [&str; 3] =
+                    ["YOUTUBE_API_KEY", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"];
                 for satir in metin.lines() {
-                    if let Some(deger) = satir.trim().strip_prefix("YOUTUBE_API_KEY=") {
-                        veri = deger.trim().trim_matches('"').as_bytes().to_vec();
+                    let satir = satir.trim();
+                    for ad in ANAHTARLAR {
+                        if let Some(deger) = satir.strip_prefix(ad).and_then(|r| r.strip_prefix('=')) {
+                            let deger = deger.trim().trim_matches('"');
+                            if !deger.is_empty() && !deger.contains(['\n', '\r']) {
+                                veri.extend_from_slice(format!("{ad}={deger}\n").as_bytes());
+                            }
+                        }
                     }
                 }
             }

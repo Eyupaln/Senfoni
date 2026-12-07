@@ -319,6 +319,18 @@
           "markdownDescription": "Denies the medya_guncelle command without any pre-configured scope."
         },
         {
+          "description": "Enables the medya_tani command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-medya-tani",
+          "markdownDescription": "Enables the medya_tani command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the medya_tani command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-medya-tani",
+          "markdownDescription": "Denies the medya_tani command without any pre-configured scope."
+        },
+        {
           "description": "Enables the register_listener command without any pre-configured scope.",
           "type": "string",
           "const": "allow-register-listener",
@@ -343,10 +355,10 @@
           "markdownDescription": "Denies the remove_listener command without any pre-configured scope."
         },
         {
-          "description": "Medya bildirimi komutlarina izin verir\n#### This default permission set includes:\n\n- `allow-medya-guncelle`\n- `allow-medya-durdur`\n- `allow-register-listener`\n- `allow-remove-listener`",
+          "description": "Medya bildirimi komutlarina izin verir\n#### This default permission set includes:\n\n- `allow-medya-guncelle`\n- `allow-medya-durdur`\n- `allow-register-listener`\n- `allow-remove-listener`\n- `allow-medya-tani`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Medya bildirimi komutlarina izin verir\n#### This default permission set includes:\n\n- `allow-medya-guncelle`\n- `allow-medya-durdur`\n- `allow-register-listener`\n- `allow-remove-listener`"
+          "markdownDescription": "Medya bildirimi komutlarina izin verir\n#### This default permission set includes:\n\n- `allow-medya-guncelle`\n- `allow-medya-durdur`\n- `allow-register-listener`\n- `allow-remove-listener`\n- `allow-medya-tani`"
         }
       ]
     }

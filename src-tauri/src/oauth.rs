@@ -38,10 +38,11 @@ const DONUS_YOLU: &str = "/oauth2callback";
 /// Denenecek yerel portlar (sırayla).
 const PORTLAR: [u16; 2] = [5001, 5000];
 /// Kullanıcının tarayıcıda izin vermesi için en uzun bekleme.
-const AZAMI_BEKLEME: Duration = Duration::from_secs(5 * 60);
+/// Mobilde kullanıcı tarayıcıya geçip dönene kadar uygulama arka planda kalır; daha uzun beklenir.
+const AZAMI_BEKLEME: Duration = Duration::from_secs(if cfg!(mobile) { 10 * 60 } else { 5 * 60 });
 
 const AYARSIZ_HATA: &str =
-    "Google ile giriş ayarlanmadı: .env dosyasına GOOGLE_CLIENT_ID ve GOOGLE_CLIENT_SECRET ekleyin.";
+    "Google ile giriş ayarlanmadı: GOOGLE_CLIENT_ID ve GOOGLE_CLIENT_SECRET eksik (masaüstünde .env, mobilde ayarlar ya da özel derleme).";
 
 #[derive(Serialize, Clone, Debug)]
 pub struct GirisDurumu {
@@ -390,7 +391,7 @@ async fn giris_akisi(app: &tauri::AppHandle, iptal: oneshot::Receiver<()>) -> Re
                 kaydet(&mut b, cevaptan_token(cevap, eski));
             }
             crate::youtube::profil_unut(); // Hesap değişmiş olabilir
-            let sayfa = sonuc_sayfasi(true, "Senfoni'ye dönebilirsin, bu sekmeyi kapatabilirsin.");
+            let sayfa = sonuc_sayfasi(true, "Senfoni uygulamasına dönün, bu sekmeyi kapatabilirsiniz.");
             cevap_yaz(&mut akis, "200 OK", &sayfa).await;
             Ok(())
         }
@@ -462,11 +463,6 @@ pub async fn gecerli_token() -> Option<String> {
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn google_giris(app: tauri::AppHandle) -> Result<GirisDurumu, String> {
-    // Masaüstü akışı yerel adres (loopback) yönlendirmesine dayanır; Android'de güvenilir çalışmaz.
-    if cfg!(mobile) {
-        let _ = &app;
-        return Err("Google girişi mobilde henüz yok.".into());
-    }
     if !ayarli_mi() {
         return Err(AYARSIZ_HATA.into());
     }

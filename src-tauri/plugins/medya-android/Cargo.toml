@@ -7,6 +7,7 @@ links = "tauri-plugin-medya-android"
 
 [dependencies]
 tauri = { version = "2" }
+serde_json = "1"
 serde = { version = "1", features = ["derive"] }
 
 [build-dependencies]

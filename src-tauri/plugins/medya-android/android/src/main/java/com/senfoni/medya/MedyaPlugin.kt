@@ -2,7 +2,9 @@ package com.senfoni.medya
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
+import android.app.NotificationManager
 import android.provider.Settings
 import android.view.View
 import android.content.pm.PackageManager
@@ -35,6 +37,8 @@ class MedyaPlugin(private val activity: Activity) : Plugin(activity) {
     private var servisAcik = false
     private var bildirimIzniIstendi = false
     private var ayarlarAcildi = false
+    private var izinIstekZamani = 0L
+    @Volatile private var sonHata = ""
 
     override fun load(webView: WebView) {
         super.load(webView)
@@ -48,7 +52,7 @@ class MedyaPlugin(private val activity: Activity) : Plugin(activity) {
             trigger("medya-komut", yuk)
         }
         // Android 13+: bildirim izni uygulama acilir acilmaz (on plandayken) istensin
-        ana.post { izinIste() }
+        ana.post { izinIste(false) }
     }
 
     private val geriAc = Runnable {
@@ -98,7 +102,8 @@ class MedyaPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun medyaGuncelle(invoke: Invoke) {
         val a = invoke.parseArgs(GuncelleArgs::class.java)
-        ana.post { izinIste() }
+        val caliyorMu = a.caliyor
+        ana.post { izinIste(caliyorMu) }
         val i = Intent(activity, MedyaServisi::class.java).apply {
             action = MedyaServisi.EYLEM_GUNCELLE
             putExtra("caliyor", a.caliyor)
@@ -111,8 +116,43 @@ class MedyaPlugin(private val activity: Activity) : Plugin(activity) {
             servisAcik = true
             invoke.resolve()
         } catch (e: Exception) {
-            invoke.reject("Servis baslatilamadi: ${e.message}")
+            sonHata = "startForegroundService: ${e.javaClass.simpleName}: ${e.message}"
+            invoke.reject("Servis baslatilamadi: ${e.javaClass.simpleName}: ${e.message}")
         }
+    }
+
+    /** Ekranda tani: servis/bildirim/oturum durumu (JSON). */
+    @Command
+    fun medyaTani(invoke: Invoke) {
+        val o = JSObject()
+        try {
+            o.put("sdk", Build.VERSION.SDK_INT)
+            o.put("bildirimAcik", NotificationManagerCompat.from(activity).areNotificationsEnabled())
+            o.put(
+                "bildirimIzni",
+                Build.VERSION.SDK_INT < 33 ||
+                    ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) ==
+                    PackageManager.PERMISSION_GRANTED
+            )
+            o.put("izinIstendi", bildirimIzniIstendi)
+            o.put("servisAcik", servisAcik)
+            o.put("servisHayatta", MedyaServisi.servisHayatta)
+            o.put("onPlandaYayinlandi", MedyaServisi.onPlandaYayinlandi)
+            o.put("yayinSayisi", MedyaServisi.yayinSayisi)
+            o.put("oturumAktif", MedyaServisi.oturumAktif)
+            o.put("caliyor", MedyaServisi.caliyor)
+            if (Build.VERSION.SDK_INT >= 26) {
+                val nm = activity.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                val k = nm.getNotificationChannel(MedyaServisi.KANAL)
+                o.put("kanalVar", k != null)
+                o.put("kanalOnemi", k?.importance ?: -1)
+                o.put("kanalKilitEkrani", k?.lockscreenVisibility ?: -999)
+            }
+            o.put("sonHata", (MedyaServisi.sonHata + " " + sonHata).trim())
+        } catch (e: Exception) {
+            o.put("sonHata", "tani: ${e.javaClass.simpleName}: ${e.message}")
+        }
+        invoke.resolve(o)
     }
 
     @Command
@@ -123,7 +163,7 @@ class MedyaPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     /** Ana iş parçacığında çağrılır. Izin reddedilse de servis çalışır; yalnızca bildirim görünmez. */
-    private fun izinIste() {
+    private fun izinIste(caliyorMu: Boolean) {
         if (Build.VERSION.SDK_INT < 33) return
         if (NotificationManagerCompat.from(activity).areNotificationsEnabled() &&
             ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) ==
@@ -132,10 +172,12 @@ class MedyaPlugin(private val activity: Activity) : Plugin(activity) {
         try {
             if (!bildirimIzniIstendi) {
                 bildirimIzniIstendi = true
+                izinIstekZamani = System.currentTimeMillis()
                 ActivityCompat.requestPermissions(
                     activity, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4711
                 )
-            } else if (MedyaServisi.caliyor && !ayarlarAcildi &&
+            } else if (caliyorMu && !ayarlarAcildi &&
+                System.currentTimeMillis() - izinIstekZamani > 15000 &&
                 !ActivityCompat.shouldShowRequestPermissionRationale(
                     activity, Manifest.permission.POST_NOTIFICATIONS
                 )
@@ -150,6 +192,7 @@ class MedyaPlugin(private val activity: Activity) : Plugin(activity) {
             }
         } catch (e: Exception) {
             // Izin akisi basarisiz olsa da calma devam etmeli
+            sonHata = "izin: ${e.javaClass.simpleName}: ${e.message}"
         }
     }
 }

@@ -75,8 +75,33 @@ function tepsiDurumBildir(caliyor, s) {
     T.core.invoke("plugin:medya-android|medya_guncelle", { caliyor: !!caliyor, baslik, kanal, kapak }).catch((h) => {
       console.warn("medya_guncelle başarısız:", h);
       if (tepsiSonDurum === anahtar) tepsiSonDurum = ""; // Sonraki bildirimde yeniden denensin
+      if (!medyaHataGosterildi) { // Oturum başına en fazla 1 kez
+        medyaHataGosterildi = true;
+        let m = typeof h === "string" ? h : (h && h.message) || JSON.stringify(h);
+        calmaBildir("Bildirim kartı hatası: " + String(m).slice(0, 120));
+      }
     });
+    if (caliyor && !medyaTaniPlanlandi) {
+      medyaTaniPlanlandi = true;
+      setTimeout(medyaTaniKontrol, 3000);
+    }
   }
+}
+let medyaHataGosterildi = false;
+let medyaTaniPlanlandi = false;
+// Android: ilk çalmadan ~3 sn sonra bildirim izni durumunu sorgula; kapalıysa kullanıcıyı yönlendir
+function medyaTaniKontrol() {
+  const T = window.__TAURI__;
+  if (!T || !T.core) return;
+  T.core.invoke("plugin:medya-android|medya_tani").then((t) => {
+    console.info("medya_tani:", JSON.stringify(t));
+    if (t && (t.bildirimAcik === false || t.bildirimIzni === false)) {
+      calmaBildir("Bildirim izni kapalı: Ayarlar > Uygulamalar > Senfoni > Bildirimler'den açın");
+    } else if (t && t.sonHata && !medyaHataGosterildi) {
+      medyaHataGosterildi = true;
+      calmaBildir("Bildirim kartı hatası: " + String(t.sonHata).slice(0, 120));
+    }
+  }).catch((h) => console.warn("medya_tani başarısız:", h));
 }
 
 (function tepsiKoprusuKur() {

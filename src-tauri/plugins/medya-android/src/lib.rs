@@ -14,7 +14,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("medya-android")
         .invoke_handler(tauri::generate_handler![
             commands::medya_guncelle,
-            commands::medya_durdur
+            commands::medya_durdur,
+            commands::medya_tani
         ])
         .setup(|app, api| {
             let medya = mobile::init(app, api)?;
