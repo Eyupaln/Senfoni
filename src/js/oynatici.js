@@ -463,7 +463,9 @@ function sarkiSatiriHTML(s, index, { album = "" } = {}) {
   const kapakAdres = guvenliAdres(kapak);
   const ortak = `data-id="${esc(id)}" data-baslik="${esc(baslik)}" data-kanal="${esc(kanal)}"`;
   // Telefondaki müzik: yerel mod + mutlak yol dataset ile kuyruğa taşınır (satiriCal dataset'i kopyalar)
-  const telefon = s.yol ? ` data-yerel="${esc(String(s.yerel || ""))}" data-yol="${esc(String(s.yol))}"` : "";
+  const telefon = s.yerel
+    ? ` data-yerel="${esc(String(s.yerel))}"${s.yol ? ` data-yol="${esc(String(s.yol))}"` : ""}`
+    : "";
   return `<li class="sarki" ${ortak} data-kapak="${esc(kapak)}" data-sure="${esc(sure)}"${calinamaz ? " data-calinamaz" : ""}${telefon}>
   <div class="sarki-sol">
     <span class="sira">${index + 1}</span>
