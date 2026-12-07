@@ -39,6 +39,7 @@
       sure: String(s.sure || ""),
     };
     if (s.yerel) k.yerel = String(s.yerel);
+    if (s.yol) k.yol = String(s.yol); // telefondaki müzik: mutlak dosya yolu
     return k;
   }
 

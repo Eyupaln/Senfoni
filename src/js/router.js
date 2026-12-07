@@ -2,7 +2,7 @@
 // Flask'taki Jinja şablonlarının karşılığı burada JS ile çizilir. Aynı CSS sınıfları ve
 // data-* öznitelikleri kullanılır; oynatici.js / indirici.js / kutuphane.js olayları aynen çalışır.
 // Rotalar: #/  #/ara?q=..&cc=1&sayfa=..  #/playlist?url=..  #/playlistlerim  #/begenilenler
-//          #/son-dinlenenler  #/indirmeler
+//          #/son-dinlenenler  #/indirmeler  #/telefon (yalnız mobil)
 
 // _sarki.html makrosunun karşılığı: şarkı listesi (başlık + sütunlar + kartlar). Tüm metinler kaçışlı.
 // Kart işaretlemesi oynatici.js'teki sarkiSatiriHTML'den gelir (sarkiSatiriOlustur ile aynı).
@@ -127,6 +127,7 @@ function sarkiListesiHTML(sarkilar, { album = "", baslik = "Şarkılar" } = {}) 
   <div class="profil-menu" id="profil-menu" role="menu" aria-labelledby="profil-dugme">
     ${ust}
     ${oge("/son-dinlenenler", IKON.gecmis, "Son Dinlenenler")}
+    ${mobilMi ? oge("/telefon", IKON.liste, "Telefondaki müzikler") : ""}
     ${oge("/indirmeler", IKON.indir, "İndirmeler")}
     ${oge("/listelerim", IKON.liste, "Çalma Listelerim")}
     ${oge("/playlistlerim", IKON.liste, "YouTube Playlistlerim")}
@@ -391,7 +392,14 @@ function sarkiListesiHTML(sarkilar, { album = "", baslik = "Şarkılar" } = {}) 
   <div id="ana-kutuphanem-liste" class="kutuphane-izgara"></div>
 </section>
 
-<section id="ana-son-dinlenenler" class="ana-gecmis" hidden>
+${mobilMi ? `<section class="ana-gecmis telefon-ana">
+  <div class="ana-gecmis-ust">
+    <h2>Telefondaki müzikler</h2>
+    <a href="#/telefon" class="ana-gecmis-tumu">Aç →</a>
+  </div>
+  <a href="#/telefon" class="telefon-kart">Telefonundaki şarkıları listele ve çal</a>
+</section>
+` : ""}<section id="ana-son-dinlenenler" class="ana-gecmis" hidden>
   <div class="ana-gecmis-ust">
     <h2>En son dinlediklerim</h2>
     <a href="#/son-dinlenenler" class="ana-gecmis-tumu">Tümünü gör →</a>
@@ -623,6 +631,7 @@ ${listeler.length <= 1 ? `<p class="bos">Bu hesapta henüz kendi oluşturduğun 
     "/liste": (params) => window.SenfoniListeler.sayfaListe(params),
     "/son-dinlenenler": sonDinlenenlerSayfa,
     "/indirmeler": indirmelerSayfa,
+    "/telefon": () => window.SenfoniTelefon.sayfa(),
   };
 
   // ---------- Çizim ----------

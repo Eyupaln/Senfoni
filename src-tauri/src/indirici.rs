@@ -842,6 +842,12 @@ pub async fn indirmeler_dosyalar() -> Result<DosyaListesi, String> {
     Ok(DosyaListesi { dosyalar, klasor: klasor().display().to_string() })
 }
 
+/// Telefondaki müzikleri tarama yalnız Android'de var; masaüstünde boş liste döner (invoke her yerde tanımlı olsun).
+#[tauri::command(rename_all = "snake_case")]
+pub async fn yerel_muzikleri_tara() -> Result<serde_json::Value, String> {
+    Ok(serde_json::json!({ "sarkilar": [] }))
+}
+
 #[tauri::command(rename_all = "snake_case")]
 pub async fn indirmeler_ac() -> Result<(), String> {
     let k = klasor_hazir()?;

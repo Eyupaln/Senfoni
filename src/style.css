@@ -1450,3 +1450,19 @@ body.suruklenirken-sayfa { user-select: none; cursor: grabbing; }
   .mobil .ses { display: none; } /* Ses: cihazın ses tuşları */
   .mobil .siradaki-panel { padding-bottom: env(safe-area-inset-bottom); }
 }
+
+/* ---------- Telefondaki müzikler (mobil) ---------- */
+.telefon-ara {
+  width: 100%; height: 44px; margin: 4px 0 12px; padding: 0 16px; box-sizing: border-box;
+  border: 1px solid var(--cizgi, rgba(255, 255, 255, .14)); border-radius: 22px;
+  background: rgba(255, 255, 255, .06); color: inherit; font: inherit; font-size: 15px;
+}
+.telefon-ara:focus { outline: none; border-color: var(--vurgu); }
+.telefon-sayfa [data-tumunu-indir] { display: none; } /* telefondaki dosyalar zaten cihazda */
+.telefon-sayfa .indir-butonu { display: none; }
+.telefon-daha { display: block; margin: 16px auto; height: 44px; padding: 0 24px; border-radius: 22px; }
+.telefon-kart {
+  display: block; padding: 18px 16px; border-radius: 14px; color: inherit; text-decoration: none;
+  background: linear-gradient(135deg, var(--vurgu-koyu), var(--vurgu)); font-weight: 600;
+}
+.telefon-kart:active { transform: scale(.98); }

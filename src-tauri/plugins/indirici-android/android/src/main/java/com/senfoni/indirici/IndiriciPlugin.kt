@@ -1,10 +1,18 @@
 package com.senfoni.indirici
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.MediaStore
+import androidx.core.content.ContextCompat
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
+import app.tauri.annotation.Permission
+import app.tauri.annotation.PermissionCallback
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 
@@ -21,6 +29,12 @@ class AdArgs {
 }
 
 @InvokeArg
+class TaraArgs {
+    /** true: izin yoksa pencere acma, bos liste don (acilista sessiz tarama icin) */
+    var sessiz: Boolean? = null
+}
+
+@InvokeArg
 class IdArgs {
     var id: String? = null
 }
@@ -29,7 +43,12 @@ class IdArgs {
  * Cihazin kendi interneti uzerinden yt-dlp (youtubedl-android) ile ses indirir.
  * Komutlar Rust tarafindan run_mobile_plugin ile cagrilir; JSON masaustu indirici.rs ile ayni.
  */
-@TauriPlugin
+@TauriPlugin(
+    permissions = [
+        Permission(strings = [Manifest.permission.READ_MEDIA_AUDIO], alias = "sesYeni"),
+        Permission(strings = [Manifest.permission.READ_EXTERNAL_STORAGE], alias = "sesEski")
+    ]
+)
 class IndiriciPlugin(private val activity: Activity) : Plugin(activity) {
 
     init {
@@ -120,6 +139,98 @@ class IndiriciPlugin(private val activity: Activity) : Plugin(activity) {
         val o = JSObject()
         o.put("durdu", IndirmeYoneticisi.kuyrukDevam())
         invoke.resolve(o)
+    }
+
+    // ---------- Telefondaki muzikler (MediaStore) ----------
+
+    /** Android 13+ READ_MEDIA_AUDIO, altinda READ_EXTERNAL_STORAGE. */
+    private val sesIzniAdi: String
+        get() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+        else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    private val sesIzinTakmaAdi: String
+        get() = if (Build.VERSION.SDK_INT >= 33) "sesYeni" else "sesEski"
+
+    private fun sesIzniVar(): Boolean =
+        ContextCompat.checkSelfPermission(activity, sesIzniAdi) == PackageManager.PERMISSION_GRANTED
+
+    /** Izin yoksa sistem penceresini acar; sonuc izinSonucu'nda taranir. Reddedilirse anlasilir hata doner. */
+    @Command
+    fun yerelMuzikleriTara(invoke: Invoke) = guvenli(invoke) {
+        val sessiz = try {
+            invoke.parseArgs(TaraArgs::class.java).sessiz == true
+        } catch (e: Throwable) {
+            false
+        }
+        if (sesIzniVar()) {
+            muzikleriDondur(invoke)
+        } else if (sessiz) {
+            val bos = JSObject()
+            bos.put("sarkilar", JSArray())
+            invoke.resolve(bos)
+        } else {
+            requestPermissionForAlias(sesIzinTakmaAdi, invoke, "izinSonucu")
+        }
+    }
+
+    @PermissionCallback
+    fun izinSonucu(invoke: Invoke) = guvenli(invoke) {
+        if (sesIzniVar()) {
+            muzikleriDondur(invoke)
+        } else {
+            invoke.reject(
+                "Telefondaki müzikleri listelemek için ses dosyalarına erişim izni gerekli. " +
+                    "İzni Android ayarlarından (Uygulamalar > Senfoni > İzinler) verebilirsin."
+            )
+        }
+    }
+
+    /** {"sarkilar": [{id, baslik, sanatci, album, sure_ms, yol}]} */
+    private fun muzikleriDondur(invoke: Invoke) {
+        val liste = JSArray()
+        val kaynak = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        val kolonlar = arrayOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.TITLE,
+            MediaStore.Audio.Media.ARTIST,
+            MediaStore.Audio.Media.ALBUM,
+            MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.DATA
+        )
+        // Muzik olanlar; zil sesi / bildirim / alarm ve 30 sn altindaki kayitlar (WhatsApp ses notlari vb.) haric
+        val kosul = "(${MediaStore.Audio.Media.IS_MUSIC} != 0 OR ${MediaStore.Audio.Media.DURATION} > 30000)" +
+            " AND ${MediaStore.Audio.Media.IS_RINGTONE} = 0" +
+            " AND ${MediaStore.Audio.Media.IS_NOTIFICATION} = 0" +
+            " AND ${MediaStore.Audio.Media.IS_ALARM} = 0" +
+            " AND ${MediaStore.Audio.Media.DURATION} > 30000"
+        val imlec = activity.contentResolver.query(
+            kaynak, kolonlar, kosul, null, "${MediaStore.Audio.Media.TITLE} COLLATE LOCALIZED ASC"
+        )
+        imlec?.use { c ->
+            val iId = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+            val iBaslik = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+            val iSanatci = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+            val iAlbum = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
+            val iSure = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+            val iYol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
+            while (c.moveToNext()) {
+                val yol = c.getString(iYol) ?: continue
+                if (yol.isEmpty()) continue
+                val sanatci = c.getString(iSanatci)?.takeIf { it != "<unknown>" } ?: ""
+                val album = c.getString(iAlbum)?.takeIf { it != "<unknown>" } ?: ""
+                val o = JSObject()
+                o.put("id", c.getLong(iId))
+                o.put("baslik", c.getString(iBaslik) ?: yol.substringAfterLast('/'))
+                o.put("sanatci", sanatci)
+                o.put("album", album)
+                o.put("sure_ms", c.getLong(iSure))
+                o.put("yol", yol)
+                liste.put(o)
+            }
+        }
+        val sonuc = JSObject()
+        sonuc.put("sarkilar", liste)
+        invoke.resolve(sonuc)
     }
 
     /** Args "null"/bos olabilir (id yok = hepsi) */

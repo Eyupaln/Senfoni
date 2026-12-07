@@ -351,6 +351,8 @@ pub fn run() {
             // Android: indirme klasörü eklentiden öğrenilip asset kapsamına eklenir (çevrimdışı çalma)
             #[cfg(target_os = "android")]
             indirici::kapsami_hazirla(app.handle());
+            #[cfg(target_os = "android")]
+            indirici::yerel_kapsami_hazirla(app.handle());
             #[cfg(desktop)]
             masaustu_kur(app)?;
             Ok(())
@@ -390,6 +392,7 @@ pub fn run() {
             indirici::kuyruk_duraklat,
             indirici::kuyruk_devam,
             indirici::indirmeler_dosyalar,
+            indirici::yerel_muzikleri_tara,
             indirici::indirmeler_ac,
             indirici::indirmeler_temizle,
             indirici::dosya_yolu,

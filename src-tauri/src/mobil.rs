@@ -59,6 +59,15 @@ pub mod indirici {
         });
     }
 
+    /// Açılışta, izin zaten verilmişse telefon müziklerinin klasörlerini kapsama ekler; böylece
+    /// beğenilen/listelere eklenen telefon şarkıları yeniden açılışta tarama beklemeden çalınır.
+    pub fn yerel_kapsami_hazirla(app: &AppHandle) {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let _ = muzikleri_tara(&app, true).await;
+        });
+    }
+
     fn sayi(v: &Value) -> u32 {
         v.as_u64().or_else(|| v.get("sayi").and_then(Value::as_u64)).unwrap_or(0) as u32
     }
@@ -124,6 +133,34 @@ pub mod indirici {
         let v: Value = cagri(&app, "dosyalar", json!({})).await?;
         if let Some(k) = v.get("klasor").and_then(Value::as_str) {
             kapsam_ekle(&app, k);
+        }
+        Ok(v)
+    }
+
+    /// Telefonun kendi hafızasındaki müzikleri tarar (MediaStore); izin gerekirse sistem penceresi açılır.
+    /// Bulunan dosyaların klasörleri asset protokolü kapsamına eklenir ki `convertFileSrc` ile çalınabilsin.
+    #[tauri::command(rename_all = "snake_case")]
+    pub async fn yerel_muzikleri_tara(app: AppHandle) -> Result<Value, String> {
+        muzikleri_tara(&app, false).await
+    }
+
+    /// `sessiz`: izin yoksa pencere açmadan boş liste döner (açılışta kapsamı hazırlamak için).
+    async fn muzikleri_tara(app: &AppHandle, sessiz: bool) -> Result<Value, String> {
+        // Kullanıcı izin penceresini yanıtlayana dek bekleyebilir; çağrı ayrı iş parçacığında bloklanır
+        let v: Value = cagri(app, "yerelMuzikleriTara", json!({ "sessiz": sessiz })).await?;
+        let mut klasorler = std::collections::BTreeSet::new();
+        if let Some(liste) = v.get("sarkilar").and_then(Value::as_array) {
+            for s in liste {
+                if let Some(y) = s.get("yol").and_then(Value::as_str) {
+                    if let Some(k) = std::path::Path::new(y).parent().and_then(|p| p.to_str()) {
+                        klasorler.insert(k.to_string());
+                    }
+                }
+            }
+        }
+        for k in klasorler {
+            // Alt klasörler listede ayrı klasör olarak zaten yer alır; yalnız o klasörün kendisi açılır
+            let _ = app.asset_protocol_scope().allow_directory(&k, false);
         }
         Ok(v)
     }

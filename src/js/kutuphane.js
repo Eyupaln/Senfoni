@@ -41,6 +41,7 @@
     } else {
       const kayit = { id: s.id, baslik: s.baslik || "", kanal: s.kanal || "", kapak: s.kapak || "", sure: s.sure || "" };
       if (s.yerel) kayit.yerel = s.yerel;
+      if (s.yol) kayit.yol = s.yol; // telefondaki müzik: mutlak dosya yolu
       veri.begenilenler = [kayit, ...veri.begenilenler].slice(0, BEGENI_SINIR);
       calmaBildir("Beğenilen Şarkılar'a eklendi");
     }
@@ -547,7 +548,7 @@
       const veri = await window.__TAURI__.core.invoke("indirmeler_dosyalar");
       const adlar = new Set(((veri && veri.dosyalar) || []).map((d) => d.ad));
       if (!adlar.size) return;
-      const yok = (s) => s && s.yerel && !adlar.has(s.yerel);
+      const yok = (s) => s && s.yerel && !s.yol && !adlar.has(s.yerel); // telefon müzikleri indirme klasöründe değildir
       let silinen = 0;
       const k = oku();
       const kalanB = k.begenilenler.filter((s) => !yok(s));
