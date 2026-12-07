@@ -31,7 +31,6 @@ function sarkiListesiHTML(sarkilar, { album = "", baslik = "Şarkılar" } = {}) 
   let derinlik = 0;     // Uygulama içinde kaç sayfa ilerlendi (Geri düğmesi için)
   let ilkCizim = true;
   let girisSuruyor = false;
-  const mobilMi = document.documentElement.classList.contains("mobil");
 
   const hataHTML = (h) => `<div class="hata-kutusu">${esc(hataMetni(h))}</div>`;
   const googleDugmesi = (buyuk) =>
@@ -107,7 +106,7 @@ function sarkiListesiHTML(sarkilar, { album = "", baslik = "Şarkılar" } = {}) 
       if (girisli) {
         alt = `<div class="profil-ayrac" role="separator"></div>
           <button type="button" class="profil-oge profil-cikis" role="menuitem" tabindex="-1" data-cikis>${IKON.cikis}<span>Çıkış</span></button>`;
-      } else if (girisDurumu.ayarli || mobilMi) {
+      } else if (girisDurumu.ayarli) {
         alt = `<div class="profil-ayrac" role="separator"></div>
           <button type="button" class="profil-oge" role="menuitem" tabindex="-1" data-google-giris>${IKON.giris}<span>Google ile giriş yap</span></button>`;
       }
@@ -285,7 +284,7 @@ function sarkiListesiHTML(sarkilar, { album = "", baslik = "Şarkılar" } = {}) 
 
   function anaGirisHTML() {
     if (girisDurumu.girisli) return `<a class="karsilama-link" href="#/playlistlerim">Playlistlerim →</a>`;
-    if (girisDurumu.ayarli || mobilMi) return googleDugmesi(false);
+    if (girisDurumu.ayarli) return googleDugmesi(false);
     return "";
   }
 
@@ -324,18 +323,6 @@ function sarkiListesiHTML(sarkilar, { album = "", baslik = "Şarkılar" } = {}) 
     const p = document.createElement("p");
     p.textContent = alt;
     ic.append(donen, b, p);
-    if (mobilMi) {
-      // Vazgeç: bekleme penceresini kapatır; yeni giriş denemesi eski dinleyiciyi iptal eder
-      const v = document.createElement("button");
-      v.type = "button";
-      v.className = "giris-bekleme-vazgec";
-      v.textContent = "Vazgeç";
-      v.addEventListener("click", () => {
-        kutu.remove();
-        girisSuruyor = false;
-      });
-      ic.append(v);
-    }
     kutu.append(ic);
     document.body.append(kutu);
     return kutu;
@@ -346,9 +333,7 @@ function sarkiListesiHTML(sarkilar, { album = "", baslik = "Şarkılar" } = {}) 
     girisSuruyor = true;
     const kutu = beklemeGoster(
       "Tarayıcıda giriş yapın…",
-      mobilMi
-        ? "Açılan tarayıcıda Google hesabınla giriş yap, ardından Senfoni uygulamasına dön. Giriş bitince burası kendiliğinden güncellenir."
-        : "Google hesabınla giriş yaptıktan sonra Senfoni'ye dönebilirsin. Bu pencere giriş bitince kendiliğinden güncellenir.",
+      "Google hesabınla giriş yaptıktan sonra Senfoni'ye dönebilirsin. Bu pencere giriş bitince kendiliğinden güncellenir.",
     );
     try {
       girisDurumu = await invoke("google_giris");
@@ -710,22 +695,6 @@ ${listeler.length <= 1 ? `<p class="bos">Bu hesapta henüz kendi oluşturduğun 
   });
 
   window.addEventListener("hashchange", ciz);
-
-  // Mobil: tarayıcıdan uygulamaya dönülünce oturum durumunu yeniden sor (google_giris dönmese de güncellensin)
-  async function donuseGirisKontrol() {
-    if (!mobilMi || !girisSuruyor || document.visibilityState !== "visible") return;
-    try {
-      const d = await invoke("giris_durumu");
-      if (d.girisli && !girisDurumu.girisli) {
-        girisDurumu = d;
-        ustBariCiz();
-        anaGirisCiz();
-        profilYenile(true);
-      }
-    } catch { /* google_giris sonucu zaten bildirilecek */ }
-  }
-  document.addEventListener("visibilitychange", donuseGirisKontrol);
-  window.addEventListener("focus", donuseGirisKontrol);
 
   // Arama kutusu: temizle butonu
   document.querySelector(".arama-temizle")?.addEventListener("click", () => {

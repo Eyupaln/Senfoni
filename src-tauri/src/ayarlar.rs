@@ -22,9 +22,9 @@ static ENV: Lazy<RwLock<HashMap<String, String>>> = Lazy::new(|| {
     }
     // Özel Android derlemesi: .env'de anahtar yoksa derleme anında gömülen (karıştırılmış) anahtarı kullan
     #[cfg(target_os = "android")]
-    for (ad, deger) in gomulu_anahtarlar() {
-        if harita.get(&ad).map_or(true, |v| v.trim().is_empty()) {
-            harita.insert(ad, deger);
+    if harita.get("YOUTUBE_API_KEY").map_or(true, |v| v.trim().is_empty()) {
+        if let Some(k) = gomulu_anahtar() {
+            harita.insert("YOUTUBE_API_KEY".to_string(), k);
         }
     }
     RwLock::new(harita)
@@ -35,22 +35,15 @@ mod gomulu {
     include!(concat!(env!("OUT_DIR"), "/gomulu.rs"));
 }
 
-/// Derleme anında gömülen anahtarları (YOUTUBE_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET) çözer.
-/// Gömülmemişse boş döner.
+/// Derleme anında gömülen anahtarı çözer (gömülmemişse None).
 #[cfg(target_os = "android")]
-fn gomulu_anahtarlar() -> Vec<(String, String)> {
+fn gomulu_anahtar() -> Option<String> {
     if gomulu::VERI.is_empty() {
-        return Vec::new();
+        return None;
     }
-    // VERI ters yazıldı: yeniden çevirip PED ile aynı hizaya getir
     let cozuk: Vec<u8> = gomulu::VERI.iter().rev().zip(gomulu::PED.iter()).map(|(a, b)| a ^ b).collect();
-    String::from_utf8(cozuk)
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|l| l.split_once('='))
-        .filter(|(_, v)| !v.trim().is_empty())
-        .map(|(k, v)| (k.to_string(), v.to_string()))
-        .collect()
+    // rev() sırası: VERI tersine yazıldı; PED ile aynı hizaya getirmek için VERI'yi yeniden ters çevir
+    String::from_utf8(cozuk).ok().filter(|s| !s.trim().is_empty())
 }
 
 const ENV_SABLON: &str = "# Senfoni ayarları\n\
