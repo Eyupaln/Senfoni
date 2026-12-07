@@ -6,6 +6,8 @@ Medya bildirimi komutlarina izin verir
 
 - `allow-medya-guncelle`
 - `allow-medya-durdur`
+- `allow-register-listener`
+- `allow-remove-listener`
 
 ## Permission Table
 
@@ -64,6 +66,58 @@ Enables the medya_guncelle command without any pre-configured scope.
 <td>
 
 Denies the medya_guncelle command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`medya-android:allow-register-listener`
+
+</td>
+<td>
+
+Enables the register_listener command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`medya-android:deny-register-listener`
+
+</td>
+<td>
+
+Denies the register_listener command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`medya-android:allow-remove-listener`
+
+</td>
+<td>
+
+Enables the remove_listener command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`medya-android:deny-remove-listener`
+
+</td>
+<td>
+
+Denies the remove_listener command without any pre-configured scope.
 
 </td>
 </tr>

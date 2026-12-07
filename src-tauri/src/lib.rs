@@ -72,10 +72,12 @@ fn ortam_bilgisi() -> OrtamBilgisi {
         youtube_anahtari_var: ayarlar::ayar("YOUTUBE_API_KEY").is_some(),
         google_ayarli: ayarlar::ayar("GOOGLE_CLIENT_ID").is_some()
             && ayarlar::ayar("GOOGLE_CLIENT_SECRET").is_some(),
-        indirme_klasoru: ayarlar::indirme_klasoru().display().to_string(),
+        // Mobilde klasör yolunu indirme eklentisi bilir (indirmeler_dosyalar yanıtı); burada boş bırakılır
+        indirme_klasoru: if cfg!(mobile) { String::new() } else { ayarlar::indirme_klasoru().display().to_string() },
         env_yolu: ayarlar::env_yolu().display().to_string(),
-        yt_dlp_var: ayarlar::sidecar_yolu("yt-dlp").is_some(),
-        ffmpeg_var: ayarlar::sidecar_yolu("ffmpeg").is_some(),
+        // Mobilde yt-dlp/ffmpeg Android eklentisinin içinde gelir (youtubedl-android)
+        yt_dlp_var: cfg!(mobile) || ayarlar::sidecar_yolu("yt-dlp").is_some(),
+        ffmpeg_var: cfg!(mobile) || ayarlar::sidecar_yolu("ffmpeg").is_some(),
     }
 }
 
@@ -330,7 +332,9 @@ pub fn run() {
     // Android: ekran kapanınca çalmaya devam + bildirimde medya kontrolleri
     #[cfg(target_os = "android")]
     {
-        yapici = yapici.plugin(tauri_plugin_medya_android::init());
+        yapici = yapici
+            .plugin(tauri_plugin_medya_android::init())
+            .plugin(tauri_plugin_indirici_android::init());
     }
     yapici
         .plugin(tauri_plugin_opener::init())
@@ -344,6 +348,9 @@ pub fn run() {
             let klasor = ayarlar::indirme_klasoru();
             let _ = std::fs::create_dir_all(&klasor);
             let _ = app.asset_protocol_scope().allow_directory(&klasor, true);
+            // Android: indirme klasörü eklentiden öğrenilip asset kapsamına eklenir (çevrimdışı çalma)
+            #[cfg(target_os = "android")]
+            indirici::kapsami_hazirla(app.handle());
             #[cfg(desktop)]
             masaustu_kur(app)?;
             Ok(())

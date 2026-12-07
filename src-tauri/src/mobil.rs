@@ -9,27 +9,15 @@
 
 const YOK: &str = "Bu özellik mobilde henüz yok.";
 
-/// Masaüstündeki `indirici` modülünün mobil karşılığı: indirme yok, liste boş.
+/// Masaüstündeki `indirici` modülünün mobil karşılığı: indirme, Android eklentisi (`indirici-android`,
+/// youtubedl-android) üzerinden cihazın kendi IP'sinden yapılır. Eklenti, masaüstü Rust yapılarıyla
+/// aynı biçimde JSON döndürür; burada çoğu yanıt `serde_json::Value` olarak aynen geçirilir.
 pub mod indirici {
-    use super::YOK;
-    use serde::{Deserialize, Serialize};
-
-    #[derive(Serialize, Clone, Debug)]
-    pub struct Is {
-        pub id: String,
-        pub baslik: String,
-        pub kanal: String,
-        pub durum: String,
-        pub yuzde: u32,
-        pub hiz: Option<String>,
-        pub kalan: Option<u64>,
-        pub dosya: Option<String>,
-        pub hata: Option<String>,
-        pub boyut: Option<u64>,
-        pub eklendi: f64,
-        pub bitti: Option<f64>,
-        pub zaten_vardi: bool,
-    }
+    use serde::de::DeserializeOwned;
+    use serde::Deserialize;
+    use serde_json::{json, Value};
+    use tauri::{AppHandle, Manager};
+    use tauri_plugin_indirici_android::IndiriciExt;
 
     #[derive(Deserialize, Clone, Debug)]
     pub struct SarkiGirdi {
@@ -38,95 +26,147 @@ pub mod indirici {
         pub kanal: Option<String>,
     }
 
-    #[derive(Serialize, Clone, Debug)]
-    pub struct TopluSonuc {
-        pub isler: Vec<Is>,
-        pub hatalar: Vec<String>,
+    /// Eklenti komutunu (engelleyici JNI çağrısı) ayrı iş parçacığında çalıştırır.
+    async fn cagri<T: DeserializeOwned + Send + 'static>(
+        app: &AppHandle,
+        komut: &'static str,
+        girdi: Value,
+    ) -> Result<T, String> {
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            app.indirici().cagri::<T>(komut, girdi).map_err(|e| e.to_string())
+        })
+        .await
+        .map_err(|e| e.to_string())?
     }
 
-    #[derive(Serialize, Clone, Debug)]
-    pub struct IndirmeDurumu {
-        pub isler: Vec<Is>,
-        pub indirilen: Vec<String>,
-        pub kuyruk_durdu: bool,
+    /// Eklentinin indirme klasörünü asset protokolü kapsamına ekler (çevrimdışı çalma için).
+    pub fn kapsam_ekle(app: &AppHandle, klasor: &str) {
+        if !klasor.is_empty() {
+            let _ = app.asset_protocol_scope().allow_directory(klasor, true);
+        }
     }
 
-    #[derive(Serialize, Clone, Debug)]
-    pub struct Dosya {
-        pub ad: String,
-        pub boyut: u64,
-        pub tarih: f64,
+    /// Açılışta klasörü öğrenip kapsama ekler (ilk `indirmeler_dosyalar` çağrısını beklemeden).
+    pub fn kapsami_hazirla(app: &AppHandle) {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            if let Ok(v) = cagri::<Value>(&app, "dosyalar", json!({})).await {
+                if let Some(k) = v.get("klasor").and_then(Value::as_str) {
+                    kapsam_ekle(&app, k);
+                }
+            }
+        });
     }
 
-    #[derive(Serialize, Clone, Debug)]
-    pub struct DosyaListesi {
-        pub dosyalar: Vec<Dosya>,
-        pub klasor: String,
-    }
-
-    #[tauri::command(rename_all = "snake_case")]
-    pub async fn indir(id: String, baslik: Option<String>, kanal: Option<String>) -> Result<Is, String> {
-        Err(YOK.into())
-    }
-
-    #[tauri::command(rename_all = "snake_case")]
-    pub async fn indir_toplu(sarkilar: Vec<SarkiGirdi>) -> Result<TopluSonuc, String> {
-        Err(YOK.into())
-    }
-
-    #[tauri::command(rename_all = "snake_case")]
-    pub async fn indirme_durum() -> Result<IndirmeDurumu, String> {
-        Ok(IndirmeDurumu { isler: Vec::new(), indirilen: Vec::new(), kuyruk_durdu: false })
+    fn sayi(v: &Value) -> u32 {
+        v.as_u64().or_else(|| v.get("sayi").and_then(Value::as_u64)).unwrap_or(0) as u32
     }
 
     #[tauri::command(rename_all = "snake_case")]
-    pub async fn indir_duraklat(id: Option<String>) -> Result<u32, String> {
-        Ok(0)
+    pub async fn indir(app: AppHandle, id: String, baslik: Option<String>, kanal: Option<String>) -> Result<Value, String> {
+        cagri(&app, "ekle", json!({ "id": id, "baslik": baslik.unwrap_or_default(), "kanal": kanal.unwrap_or_default() })).await
     }
 
     #[tauri::command(rename_all = "snake_case")]
-    pub async fn indir_devam(id: Option<String>) -> Result<u32, String> {
-        Ok(0)
+    pub async fn indir_toplu(app: AppHandle, sarkilar: Vec<SarkiGirdi>) -> Result<Value, String> {
+        let mut isler = Vec::new();
+        let mut hatalar = Vec::new();
+        for s in sarkilar.into_iter().take(500) {
+            let girdi = json!({ "id": s.id, "baslik": s.baslik.unwrap_or_default(), "kanal": s.kanal.unwrap_or_default() });
+            match cagri::<Value>(&app, "ekle", girdi).await {
+                Ok(is_) => isler.push(is_),
+                Err(e) => hatalar.push(format!("{}: {e}", s.id)),
+            }
+        }
+        if isler.is_empty() {
+            if let Some(ilk) = hatalar.first() {
+                return Err(ilk.clone());
+            }
+        }
+        Ok(json!({ "isler": isler, "hatalar": hatalar }))
     }
 
     #[tauri::command(rename_all = "snake_case")]
-    pub async fn indir_iptal(id: Option<String>) -> Result<u32, String> {
-        Ok(0)
+    pub async fn indirme_durum(app: AppHandle) -> Result<Value, String> {
+        cagri(&app, "durum", json!({})).await
     }
 
     #[tauri::command(rename_all = "snake_case")]
-    pub async fn kuyruk_duraklat() -> Result<bool, String> {
+    pub async fn indir_duraklat(app: AppHandle, id: Option<String>) -> Result<u32, String> {
+        Ok(sayi(&cagri::<Value>(&app, "duraklat", json!({ "id": id })).await?))
+    }
+
+    #[tauri::command(rename_all = "snake_case")]
+    pub async fn indir_devam(app: AppHandle, id: Option<String>) -> Result<u32, String> {
+        Ok(sayi(&cagri::<Value>(&app, "devam", json!({ "id": id })).await?))
+    }
+
+    #[tauri::command(rename_all = "snake_case")]
+    pub async fn indir_iptal(app: AppHandle, id: Option<String>) -> Result<u32, String> {
+        Ok(sayi(&cagri::<Value>(&app, "iptal", json!({ "id": id })).await?))
+    }
+
+    #[tauri::command(rename_all = "snake_case")]
+    pub async fn kuyruk_duraklat(app: AppHandle) -> Result<bool, String> {
+        cagri::<Value>(&app, "kuyrukDuraklat", json!({})).await?;
+        Ok(true)
+    }
+
+    #[tauri::command(rename_all = "snake_case")]
+    pub async fn kuyruk_devam(app: AppHandle) -> Result<bool, String> {
+        cagri::<Value>(&app, "kuyrukDevam", json!({})).await?;
         Ok(false)
     }
 
     #[tauri::command(rename_all = "snake_case")]
-    pub async fn kuyruk_devam() -> Result<bool, String> {
-        Ok(false)
+    pub async fn indirmeler_dosyalar(app: AppHandle) -> Result<Value, String> {
+        let v: Value = cagri(&app, "dosyalar", json!({})).await?;
+        if let Some(k) = v.get("klasor").and_then(Value::as_str) {
+            kapsam_ekle(&app, k);
+        }
+        Ok(v)
     }
 
-    #[tauri::command(rename_all = "snake_case")]
-    pub async fn indirmeler_dosyalar() -> Result<DosyaListesi, String> {
-        Ok(DosyaListesi { dosyalar: Vec::new(), klasor: String::new() })
-    }
-
+    /// Mobilde klasör açılmaz (arayüz düğmeyi gizler); çağrılırsa zararsız.
     #[tauri::command(rename_all = "snake_case")]
     pub async fn indirmeler_ac() -> Result<(), String> {
-        Err(YOK.into())
-    }
-
-    #[tauri::command(rename_all = "snake_case")]
-    pub async fn indirmeler_temizle() -> Result<(), String> {
         Ok(())
     }
 
     #[tauri::command(rename_all = "snake_case")]
-    pub async fn dosya_yolu(ad: String) -> Result<String, String> {
-        Err(YOK.into())
+    pub async fn indirmeler_temizle(app: AppHandle) -> Result<(), String> {
+        cagri::<Value>(&app, "temizle", json!({})).await.map(|_| ())
     }
 
     #[tauri::command(rename_all = "snake_case")]
-    pub async fn delete_downloaded_file(file_path: String) -> Result<(), String> {
-        Err(YOK.into())
+    pub async fn dosya_yolu(app: AppHandle, ad: String) -> Result<String, String> {
+        let v: Value = cagri(&app, "dosyaYolu", json!({ "ad": ad })).await?;
+        // Eklenti {"yol": "..."} döndürür (düz string de kabul edilir)
+        let yol = v
+            .get("yol")
+            .and_then(Value::as_str)
+            .or_else(|| v.as_str())
+            .ok_or_else(|| "Dosya yolu alınamadı.".to_string())?
+            .to_string();
+        if let Some(k) = std::path::Path::new(&yol).parent().and_then(|p| p.to_str()) {
+            kapsam_ekle(&app, k);
+        }
+        Ok(yol)
+    }
+
+    /// Yoldan yalnızca dosya adı alınır; klasör ve ses dosyası doğrulaması eklentinin `sil` komutundadır.
+    #[tauri::command(rename_all = "snake_case")]
+    pub async fn delete_downloaded_file(app: AppHandle, file_path: String) -> Result<(), String> {
+        let ad = file_path
+            .rsplit(|c: char| c == '/' || c == '\\')
+            .next()
+            .unwrap_or_default()
+            .to_string();
+        if ad.is_empty() || ad == ".." {
+            return Err("Geçersiz dosya yolu.".into());
+        }
+        cagri::<Value>(&app, "sil", json!({ "ad": ad })).await.map(|_| ())
     }
 }
 

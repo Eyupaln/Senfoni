@@ -1,3 +1,3 @@
 [default]
 description = "Medya bildirimi komutlarina izin verir"
-permissions = ["allow-medya-guncelle", "allow-medya-durdur"]
+permissions = ["allow-medya-guncelle", "allow-medya-durdur", "allow-register-listener", "allow-remove-listener"]

@@ -1234,20 +1234,11 @@ body.suruklenirken-sayfa { user-select: none; cursor: grabbing; }
    - Masaüstüne özel öğeleri gizleme: <html class="mobil"> (js/platform.js)
    ===================================================================== */
 
-/* Mobilde henüz çalışmayan / anlamsız masaüstü öğeleri */
+/* Mobilde anlamsız masaüstü öğeleri (indirme düğmeleri mobilde de çalışır; klasör açılmaz) */
 .mobil #mini-dugme,
 .mobil .guncelleme-seridi,
 .mobil [data-klasor-ac],
-.mobil [data-indir],
-.mobil [data-tumunu-indir],
-.mobil [data-secilenleri-indir],
-.mobil #calan-indir,
-.mobil a[href="#/indirmeler"] { display: none !important; }
-.mobil .indirmeler-sayfa > * { display: none !important; }
-.mobil .indirmeler-sayfa::before {
-  content: "Mobilde indirme henüz yok. Şarkılar YouTube üzerinden çalınır.";
-  display: block; padding: 16px; border-radius: 8px; background: var(--yuzey); color: var(--soluk); line-height: 1.5;
-}
+.mobil [data-indirme-kalite] { display: none !important; } /* ses kalitesi/seviyeleme mobilde yok */
 .tam-kapat { display: none; }
 
 /* Dokunmatik: hover'a bağlı kontroller hep görünür */
@@ -1391,6 +1382,13 @@ body.suruklenirken-sayfa { user-select: none; cursor: grabbing; }
   .oynatici.tam .begen-dugme svg { width: 26px; height: 26px; }
   .oynatici.tam .oynatici-orta { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
   .oynatici.tam .butonlar { justify-content: space-between; }
+  /* İndir düğmesi: kompakt çubukta yer yok, tam ekran görünümde dokunmatik boyutta */
+  .oynatici:not(.tam) .butonlar #calan-indir { display: none; }
+  .oynatici.tam .butonlar #calan-indir:not([hidden]) { display: inline-flex; width: 44px; height: 44px; margin-left: 0; }
+  .oynatici.tam .butonlar #calan-indir img { width: 30px; height: 30px; }
+  /* Dosya satırı: dokunmatik uyumlu, uzun adlar kısalır; silme düğmesi 44px */
+  .dosya-satiri { min-height: 56px; }
+  .dosya-sil-alan .liste-dugme { min-height: 44px; padding: 4px 14px; }
   .oynatici.tam #karistir, .oynatici.tam #tekrarla, .oynatici.tam #onceki { display: inline-block; }
   .oynatici.tam #oynat { width: 64px; height: 64px; }
   .oynatici.tam #onceki, .oynatici.tam #sonraki { width: 48px; height: 48px; background-size: 30px auto; }

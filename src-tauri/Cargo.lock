@@ -3646,6 +3646,7 @@ dependencies = [
  "souvlaki",
  "tauri",
  "tauri-build",
+ "tauri-plugin-indirici-android",
  "tauri-plugin-medya-android",
  "tauri-plugin-opener",
  "tauri-plugin-shell",
@@ -4324,6 +4325,16 @@ dependencies = [
  "serde_json",
  "tauri-utils",
  "walkdir",
+]
+
+[[package]]
+name = "tauri-plugin-indirici-android"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-plugin",
 ]
 
 [[package]]

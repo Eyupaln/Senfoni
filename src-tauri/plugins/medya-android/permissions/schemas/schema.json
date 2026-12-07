@@ -319,10 +319,34 @@
           "markdownDescription": "Denies the medya_guncelle command without any pre-configured scope."
         },
         {
-          "description": "Medya bildirimi komutlarina izin verir\n#### This default permission set includes:\n\n- `allow-medya-guncelle`\n- `allow-medya-durdur`",
+          "description": "Enables the register_listener command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-register-listener",
+          "markdownDescription": "Enables the register_listener command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the register_listener command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-register-listener",
+          "markdownDescription": "Denies the register_listener command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the remove_listener command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remove-listener",
+          "markdownDescription": "Enables the remove_listener command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remove_listener command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remove-listener",
+          "markdownDescription": "Denies the remove_listener command without any pre-configured scope."
+        },
+        {
+          "description": "Medya bildirimi komutlarina izin verir\n#### This default permission set includes:\n\n- `allow-medya-guncelle`\n- `allow-medya-durdur`\n- `allow-register-listener`\n- `allow-remove-listener`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Medya bildirimi komutlarina izin verir\n#### This default permission set includes:\n\n- `allow-medya-guncelle`\n- `allow-medya-durdur`"
+          "markdownDescription": "Medya bildirimi komutlarina izin verir\n#### This default permission set includes:\n\n- `allow-medya-guncelle`\n- `allow-medya-durdur`\n- `allow-register-listener`\n- `allow-remove-listener`"
         }
       ]
     }

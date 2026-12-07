@@ -33,6 +33,28 @@ function calmaDurumuGoster(caliyor) {
   tepsiDurumBildir(caliyor);
 }
 
+// ---------- Arka planda sistem kaynaklı duraklamayı geri alma (yalnız mobil) ----------
+// Android uygulama arka plana gidince WebView/iframe çalmayı kendiliğinden duraklatabilir.
+// Sayfa gizliyken, uygulamanın kendi duraklatması olmadan gelen duraklama sistem kaynaklı sayılır
+// ve kısa bir gecikmeyle en fazla 3 kez devam ettirilir. Masaüstünde hiçbir şey yapmaz.
+let uygDuraklatmaZamani = 0; // Uygulamanın (kullanıcı/bildirim/uyku zamanlayıcısı) son duraklatma isteği
+let otoDevamDeneme = 0;
+function sistemDuraklatmasiniGeriAl() {
+  if (!document.documentElement.classList.contains("mobil")) return;
+  if (document.visibilityState !== "hidden") return; // Görünürken duraklama kullanıcıdan gelmiş olabilir
+  if (Date.now() - uygDuraklatmaZamani < 5000) return;
+  if (otoDevamDeneme >= 3) return;
+  otoDevamDeneme++;
+  const istek = uygDuraklatmaZamani;
+  setTimeout(() => {
+    if (istek !== uygDuraklatmaZamani) return; // Bu arada kullanıcı duraklattı
+    try {
+      if (yerelMod) { if (yerelSes.paused && yerelSes.getAttribute("src")) yerelSes.play().catch(() => {}); }
+      else if (hazir && player.getPlayerState() === YT.PlayerState.PAUSED) player.playVideo();
+    } catch { /* oynatıcı hazır değil */ }
+  }, 400);
+}
+
 // ---------- Sistem tepsisi köprüsü ----------
 // Tepsi menüsü Rust'ta durur; komutlar "tepsi-komut" olayıyla gelir, çalma durumu
 // "tepsi_durum" komutuyla gider (menüdeki Oynat/Duraklat yazısı ve simge ipucu için).
@@ -50,7 +72,10 @@ function tepsiDurumBildir(caliyor, s) {
   T.core.invoke("tepsi_durum", { caliyor: !!caliyor, baslik, kanal, kapak }).catch(() => {});
   // Android: bildirimdeki medya kontrolleri (başka platformda komut yok, hata sessizce yutulur)
   if (document.documentElement.classList.contains("mobil")) {
-    T.core.invoke("plugin:medya-android|medya_guncelle", { caliyor: !!caliyor, baslik, kanal, kapak }).catch(() => {});
+    T.core.invoke("plugin:medya-android|medya_guncelle", { caliyor: !!caliyor, baslik, kanal, kapak }).catch((h) => {
+      console.warn("medya_guncelle başarısız:", h);
+      if (tepsiSonDurum === anahtar) tepsiSonDurum = ""; // Sonraki bildirimde yeniden denensin
+    });
   }
 }
 
@@ -69,7 +94,7 @@ function tepsiDurumBildir(caliyor, s) {
       if (k === "oynat-duraklat") calmaDuraklatDegistir();
       else if (k === "sonraki") sonraki();
       else if (k === "onceki") onceki();
-    }).catch(() => {});
+    }).catch((h) => console.warn("medya-komut dinleyicisi kurulamadı:", h));
   }
   // Pencere tepsiye inince ilk kez geri açıldığında kısa bir açıklama göster
   T.event.listen("tepsiye-indi", () => {
@@ -104,7 +129,11 @@ yerelSes.addEventListener("play", () => {
   calmaDurumuGoster(true);
   sesBaglamiCalistir(); // Ses zinciri askıdaysa çıkış sessiz kalmasın
 });
-yerelSes.addEventListener("pause", () => calmaDurumuGoster(false));
+yerelSes.addEventListener("pause", () => {
+  calmaDurumuGoster(false);
+  if (yerelMod && !yerelSes.ended && yerelSes.getAttribute("src")) sistemDuraklatmasiniGeriAl();
+});
+yerelSes.addEventListener("playing", () => { otoDevamDeneme = 0; });
 yerelSes.addEventListener("ended", () => sarkiBitti());
 yerelSes.addEventListener("error", () => {
   if (!yerelMod || !yerelSes.getAttribute("src")) return;
@@ -131,7 +160,8 @@ window.onYouTubeIframeAPIReady = () => {
         if (yerelMod) return; // Yerel dosya çalarken YouTube'un durum olayları arayüzü değiştirmesin
         if (e.data === YT.PlayerState.ENDED) sarkiBitti();
         const caliyor = e.data === YT.PlayerState.PLAYING;
-        if (caliyor) dogrudanTiklandi = false;
+        if (caliyor) { dogrudanTiklandi = false; otoDevamDeneme = 0; }
+        else if (e.data === YT.PlayerState.PAUSED) sistemDuraklatmasiniGeriAl();
         calmaDurumuGoster(caliyor);
       },
       onError: oynatmaHatasi,
@@ -341,7 +371,7 @@ function yerelDosyaBirak(ad) {
 const caliyorMu = () =>
   yerelMod ? !yerelSes.paused : hazir && player.getPlayerState() === YT.PlayerState.PLAYING;
 const oynaticiDevam = () => (yerelMod ? yerelSes.play().catch(() => {}) : hazir && player.playVideo());
-const oynaticiDuraklat = () => (yerelMod ? yerelSes.pause() : hazir && player.pauseVideo());
+const oynaticiDuraklat = () => (uygDuraklatmaZamani = Date.now(), yerelMod ? yerelSes.pause() : hazir && player.pauseVideo());
 const gecenSure = () => (yerelMod ? yerelSes.currentTime : hazir ? player.getCurrentTime() : 0);
 const basaSar = () => (yerelMod ? (yerelSes.currentTime = 0) : hazir && player.seekTo(0));
 

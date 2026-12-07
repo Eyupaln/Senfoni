@@ -6,7 +6,20 @@
         "title": "Senfoni",
         "visible": true
       }
-    ]
+    ],
+    "security": {
+      "assetProtocol": {
+        "enable": true,
+        "scope": [
+          "$APPDATA/**",
+          "$APPLOCALDATA/**",
+          "$AUDIO/**",
+          "/storage/emulated/0/Android/data/com.senfoni.app/files/**",
+          "/data/data/com.senfoni.app/**",
+          "/data/user/0/com.senfoni.app/**"
+        ]
+      }
+    }
   },
   "bundle": {
     "externalBin": null,

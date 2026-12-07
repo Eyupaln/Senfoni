@@ -575,7 +575,7 @@ ${listeler.length <= 1 ? `<p class="bos">Bu hesapta henüz kendi oluşturduğun 
     </div>
   </div>
   <p class="ipucu">
-    İndirmesi biten şarkılar <strong>otomatik olarak</strong> bu bilgisayarda
+    İndirmesi biten şarkılar <strong>otomatik olarak</strong> bu cihazda
     <code data-klasor-yolu>${esc(o.indirme_klasoru || "")}</code> klasörüne kaydedilir; ayrıca bir şey yapmana gerek yok.
     Aşağıdaki bir dosyaya tıklarsan uygulamada çalar.
   </p>

@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -36,6 +37,8 @@ class MedyaServisi : Service() {
 
     private var oturum: MediaSessionCompat? = null
     private var kilit: PowerManager.WakeLock? = null
+    private var wifiKilit: WifiManager.WifiLock? = null
+    @Volatile private var bitti = false
     private var baslik = ""
     private var kanalAdi = ""
     private var kapakUrl = ""
@@ -64,6 +67,14 @@ class MedyaServisi : Service() {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         kilit = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Senfoni:medya").apply {
             setReferenceCounted(false)
+        }
+        try {
+            val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            @Suppress("DEPRECATION")
+            val mod = if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY else WifiManager.WIFI_MODE_FULL_HIGH_PERF
+            wifiKilit = wm.createWifiLock(mod, "Senfoni:wifi").apply { setReferenceCounted(false) }
+        } catch (e: Exception) {
+            wifiKilit = null
         }
     }
 
@@ -97,8 +108,10 @@ class MedyaServisi : Service() {
         }
         if (caliyor) {
             if (kilit?.isHeld == false) kilit?.acquire(6 * 60 * 60 * 1000L)
+            if (wifiKilit?.isHeld == false) wifiKilit?.acquire()
         } else {
             if (kilit?.isHeld == true) kilit?.release()
+            if (wifiKilit?.isHeld == true) wifiKilit?.release()
         }
     }
 
@@ -124,6 +137,7 @@ class MedyaServisi : Service() {
     }
 
     private fun yayinla() {
+        if (bitti) return
         val o = oturum ?: return
         o.setMetadata(
             MediaMetadataCompat.Builder()
@@ -153,7 +167,8 @@ class MedyaServisi : Service() {
         )
         val ortaIkon = if (caliyor) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
         val n: Notification = NotificationCompat.Builder(this, KANAL)
-            .setSmallIcon(applicationInfo.icon.takeIf { it != 0 } ?: android.R.drawable.ic_media_play)
+            .setSmallIcon(R.drawable.ic_stat_medya)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentTitle(if (baslik.isEmpty()) "Senfoni" else baslik)
             .setContentText(kanalAdi)
             .setLargeIcon(kapak)
@@ -172,10 +187,18 @@ class MedyaServisi : Service() {
             )
             .build()
 
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(BILDIRIM_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        } else {
-            startForeground(BILDIRIM_ID, n)
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(BILDIRIM_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            } else {
+                startForeground(BILDIRIM_ID, n)
+            }
+        } catch (e: Exception) {
+            // Izin/Android 12+ kisitlamasi: servis cokmesin; bildirimi dogrudan yayinlamayi dene
+            try {
+                (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(BILDIRIM_ID, n)
+            } catch (e2: Exception) {
+            }
         }
         // Duraklatilinca bildirim kaydirilarak kapatilabilsin, servis on planda kalmasin
         if (!caliyor && Build.VERSION.SDK_INT >= 24) {
@@ -184,7 +207,9 @@ class MedyaServisi : Service() {
     }
 
     override fun onDestroy() {
+        bitti = true
         caliyor = false
+        if (wifiKilit?.isHeld == true) wifiKilit?.release()
         if (kilit?.isHeld == true) kilit?.release()
         oturum?.isActive = false
         oturum?.release()
