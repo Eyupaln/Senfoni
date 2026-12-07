@@ -48,6 +48,10 @@ function tepsiDurumBildir(caliyor, s) {
   if (anahtar === tepsiSonDurum) return;
   tepsiSonDurum = anahtar;
   T.core.invoke("tepsi_durum", { caliyor: !!caliyor, baslik, kanal, kapak }).catch(() => {});
+  // Android: bildirimdeki medya kontrolleri (başka platformda komut yok, hata sessizce yutulur)
+  if (document.documentElement.classList.contains("mobil")) {
+    T.core.invoke("plugin:medya-android|medya_guncelle", { caliyor: !!caliyor, baslik, kanal, kapak }).catch(() => {});
+  }
 }
 
 (function tepsiKoprusuKur() {
@@ -58,6 +62,15 @@ function tepsiDurumBildir(caliyor, s) {
     else if (e.payload === "sonraki") sonraki();
     else if (e.payload === "onceki") onceki();
   });
+  // Android bildirim düğmeleri: eklenti "medya-komut" olayı gönderir ({ komut })
+  if (T.core && T.core.addPluginListener && document.documentElement.classList.contains("mobil")) {
+    T.core.addPluginListener("medya-android", "medya-komut", (e) => {
+      const k = e && e.komut;
+      if (k === "oynat-duraklat") calmaDuraklatDegistir();
+      else if (k === "sonraki") sonraki();
+      else if (k === "onceki") onceki();
+    }).catch(() => {});
+  }
   // Pencere tepsiye inince ilk kez geri açıldığında kısa bir açıklama göster
   T.event.listen("tepsiye-indi", () => {
     try { if (!localStorage.getItem("tepsiBilgisiGosterildi")) localStorage.setItem("tepsiBilgisi", "bekliyor"); } catch { /* yok say */ }
@@ -1285,10 +1298,15 @@ function eqPanelAc() {
   eqPanel.hidden = false;
   eqPanelKonumla();
   eqDugme.setAttribute("aria-expanded", "true");
+  if (!eqKatman) eqKatman = window.SenfoniKatman?.ac(() => eqPanelKapat()) || 0; // Android geri tuşu
 }
+
+let eqKatman = 0;
 
 function eqPanelKapat(odakla = false) {
   if (!eqPanel || eqPanel.hidden) return;
+  window.SenfoniKatman?.birak(eqKatman);
+  eqKatman = 0;
   eqPanel.hidden = true;
   eqDugme.setAttribute("aria-expanded", "false");
   if (odakla) eqDugme.focus();

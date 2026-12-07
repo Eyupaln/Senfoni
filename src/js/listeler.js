@@ -107,9 +107,11 @@
       h.textContent = baslik;
       kutu.append(h);
       let bitti = false;
+      let katman = 0; // Android geri tuşu katmanı (platform.js)
       const kapat = (deger) => {
         if (bitti) return;
         bitti = true;
+        window.SenfoniKatman?.birak(katman);
         diyalogKapat = null;
         document.removeEventListener("keydown", tus, true);
         kaplama.remove();
@@ -136,6 +138,7 @@
       kaplama.append(kutu);
       document.body.append(kaplama);
       diyalogKapat = kapat;
+      katman = window.SenfoniKatman?.ac(() => kapat(null)) || 0;
       (kutu.querySelector("[data-ilk-odak]") || kutu.querySelector("input, button"))?.focus();
     });
   }

@@ -1,0 +1,13 @@
+[package]
+name = "tauri-plugin-medya-android"
+version = "0.1.0"
+description = "Senfoni Android medya bildirimi ve arka plan calma eklentisi"
+edition = "2021"
+links = "tauri-plugin-medya-android"
+
+[dependencies]
+tauri = { version = "2" }
+serde = { version = "1", features = ["derive"] }
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }

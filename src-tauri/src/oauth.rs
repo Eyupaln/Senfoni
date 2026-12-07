@@ -462,6 +462,11 @@ pub async fn gecerli_token() -> Option<String> {
 
 #[tauri::command(rename_all = "snake_case")]
 pub async fn google_giris(app: tauri::AppHandle) -> Result<GirisDurumu, String> {
+    // Masaüstü akışı yerel adres (loopback) yönlendirmesine dayanır; Android'de güvenilir çalışmaz.
+    if cfg!(mobile) {
+        let _ = &app;
+        return Err("Google girişi mobilde henüz yok.".into());
+    }
     if !ayarli_mi() {
         return Err(AYARSIZ_HATA.into());
     }

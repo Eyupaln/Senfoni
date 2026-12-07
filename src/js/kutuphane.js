@@ -181,11 +181,16 @@
     menu.style.left = `${sol}px`;
     menu.style.top = `${ust}px`;
     dugme.setAttribute("aria-expanded", "true");
+    menuKatman = window.SenfoniKatman?.ac(() => menuKapat(false)) || 0; // Android geri tuşu
     if (klavye) menu.querySelector("[role=menuitem]:not([hidden])")?.focus();
   }
 
+  let menuKatman = 0;
+
   function menuKapat(odakDugmeye) {
     if (!menuAcikMi()) return;
+    window.SenfoniKatman?.birak(menuKatman);
+    menuKatman = 0;
     menu.hidden = true;
     const d = menuDugme;
     menuSatir = null;

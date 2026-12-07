@@ -51,3 +51,43 @@ Yeni sürüm yayınlamak için:
    ```
 3. `.\scripts\latest-json.ps1 -Surum 0.2.0 -Notlar "..."` ile `latest.json` üret.
 4. GitHub'da `v0.2.0` sürümü aç; `Senfoni_0.2.0_x64-setup.exe` ve `latest.json` dosyalarını yükle.
+
+## Android (mobil) sürümü
+
+Aynı arayüz ve Rust çekirdeği Android'de de çalışır (Tauri v2 mobil). Medya bildirimi ve arka planda çalma için `src-tauri/plugins/medya-android` eklentisi kullanılır (Kotlin foreground service + MediaSession).
+
+### Gerekli kurulum
+- JDK 21 (`JAVA_HOME` buna işaret etsin).
+- Android SDK ve NDK **27.2.12479018**; ortam değişkenleri:
+  ```powershell
+  $env:JAVA_HOME    = "C:\Program Files\Eclipse Adoptium\jdk-21..."   # kendi yolun
+  $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+  $env:NDK_HOME     = "$env:ANDROID_HOME\ndk\27.2.12479018"
+  ```
+- Rust hedefleri:
+  ```powershell
+  rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+  ```
+
+### Komutlar (`src-tauri` klasöründe)
+```powershell
+npx @tauri-apps/cli@2 android init                                   # bir kez; src-tauri\gen\android üretilir (repoda yok)
+$env:CARGO_BUILD_JOBS = "2"                                          # derleyici çökmelerini önler
+npx @tauri-apps/cli@2 android build --apk --debug --target aarch64   # çoğu güncel telefon
+```
+`android init` eklentiyi `gen\android\tauri.settings.gradle` içine otomatik ekler (elle düzenleme gerekmez; dosya her init/build'de yeniden üretilir). Çıktı APK: `gen\android\app\build\outputs\apk\universal\debug\`.
+
+### Telefona kurulum
+USB hata ayıklama açıkken: `adb install -r <apk yolu>`. İlk çalmada Android 13+ bildirim iznini ister; vermezseniz çalma sürer ama bildirimde kontrol çıkmaz.
+
+### Mobilde olmayanlar
+İndirme/çevrimdışı kütüphane (yt-dlp/ffmpeg yok), Google ile giriş, mini oynatıcı, sistem tepsisi ve görev çubuğu, otomatik güncelleme (güncellemeyi dağıtım kanalınız yapar). Bu komutlar `src-tauri/src/mobil.rs` içinde zararsız karşılıklarla kayıtlıdır (bkz. API.md).
+
+### API anahtarı
+Mobilde `.env` düzenlenemez; YouTube API anahtarı uygulama içinden, ayarlar ekranından girilir ve uygulamanın özel veri klasöründe saklanır.
+
+### Arka planda çalma notları
+- Çalma, YouTube iframe'i ile yapılır; Android ekran kapanınca WebView'ı dondurabilir. Eklenti bunu hafifletmek için servisi ön planda tutar, WakeLock alır ve `WebView.onResume()` çağırır, ancak bu üretici/Android sürümüne göre **garanti değildir**; ekran kapanınca duruyorsa pil optimizasyonundan Senfoni'yi hariç tutun.
+- Bildirimdeki oynat/duraklat/önceki/sonraki düğmeleri arayüze `medya-komut` olayı olarak gelir.
+- Android 14+ için `FOREGROUND_SERVICE_MEDIA_PLAYBACK` izni ve `mediaPlayback` servis türü bildirilmiştir.
+- Eklenti henüz gerçek cihazda sınanmadı.

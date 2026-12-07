@@ -110,7 +110,10 @@
     }
   }
 
+  let katman = 0; // Android geri tuşu katmanı (platform.js)
+
   function ac(oda = true) {
+    if (!katman) katman = window.SenfoniKatman?.ac(() => kapat(false)) || 0;
     panel.hidden = false;
     document.body.classList.add("siradaki-acik");
     dugme.setAttribute("aria-expanded", "true");
@@ -123,6 +126,8 @@
 
   function kapat(odakDugmeye = true) {
     if (!acikMi()) return;
+    window.SenfoniKatman?.birak(katman);
+    katman = 0;
     panel.classList.remove("acik");
     document.body.classList.remove("siradaki-acik");
     dugme.setAttribute("aria-expanded", "false");

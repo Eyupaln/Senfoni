@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-medya-durdur"
+description = "Enables the medya_durdur command without any pre-configured scope."
+commands.allow = ["medya_durdur"]
+
+[[permission]]
+identifier = "deny-medya-durdur"
+description = "Denies the medya_durdur command without any pre-configured scope."
+commands.deny = ["medya_durdur"]

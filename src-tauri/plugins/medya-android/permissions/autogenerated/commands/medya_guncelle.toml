@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-medya-guncelle"
+description = "Enables the medya_guncelle command without any pre-configured scope."
+commands.allow = ["medya_guncelle"]
+
+[[permission]]
+identifier = "deny-medya-guncelle"
+description = "Denies the medya_guncelle command without any pre-configured scope."
+commands.deny = ["medya_guncelle"]

@@ -12,3 +12,10 @@ src-tauri/binaries/*.exe
 *.webm
 *.part
 *.ytdl
+
+# Android eklentisi derleme çıktıları
+src-tauri/plugins/*/android/.tauri/
+src-tauri/plugins/*/android/build/
+src-tauri/plugins/*/target/
+*.apk
+hs_err_pid*.log

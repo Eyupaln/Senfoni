@@ -168,13 +168,18 @@ function sarkiListesiHTML(sarkilar, { album = "", baslik = "Şarkılar" } = {}) 
     if (!menu || !dugme) return;
     menu.classList.add("acik");
     dugme.setAttribute("aria-expanded", "true");
+    if (!menuKatman) menuKatman = window.SenfoniKatman?.ac(() => menuKapat(false)) || 0; // Android geri tuşu
     if (odakla === "son") menuOgeleri().at(-1)?.focus();
     else if (odakla) menuOgeleri()[0]?.focus();
   }
 
+  let menuKatman = 0;
+
   function menuKapat(odakDugmeye) {
     const menu = profilMenusu();
     const dugme = profilDugmesi();
+    window.SenfoniKatman?.birak(menuKatman);
+    menuKatman = 0;
     if (!menu || !dugme) return;
     menu.classList.remove("acik");
     dugme.setAttribute("aria-expanded", "false");

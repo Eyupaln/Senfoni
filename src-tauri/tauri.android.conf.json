@@ -1,0 +1,16 @@
+{
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Senfoni",
+        "visible": true
+      }
+    ]
+  },
+  "bundle": {
+    "externalBin": null,
+    "createUpdaterArtifacts": false
+  },
+  "plugins": { "updater": null }
+}

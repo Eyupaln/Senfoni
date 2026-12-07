@@ -1,7 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Senfoni ana pencere izinleri",
+  "description": "Senfoni ana pencere izinleri (masaüstü)",
+  "platforms": ["windows", "linux", "macOS"],
   "windows": ["main", "splashscreen", "mini"],
   "permissions": [
     "core:default",

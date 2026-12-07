@@ -82,3 +82,23 @@ Ayarlar `%APPDATA%\Senfoni\ayarlar.json`, ölçümler `%APPDATA%\Senfoni\ses_sev
 - Tepsi menüsü "Mini Oynatıcıyı Göster / Gizle" `mini` etiketli 340x48 çerçevesiz, her zaman üstte, görev çubuğunda görünmeyen pencereyi açar/kapatır; birincil monitörün çalışma alanında sol alt köşeye (12 px boşluk) yerleşir.
 - `mini_komut { komut }` (`onceki` | `oynat-duraklat` | `sonraki`) → `tepsi-komut` olayını yayar. `mini_durum_al` → son `{caliyor, baslik, kanal}`.
 - `tepsi_durum` her çağrıldığında `mini-durum` olayı `{caliyor, baslik, kanal}` ile mini pencereye gönderilir. Başlık uzunsa yatay kayar. Pencere sürüklenebilir; ✕ kapatır.
+
+## Mobil (Android) davranışı (`src-tauri/src/mobil.rs`)
+Arayüz aynı komutları çağırdığı için mobilde de kayıtlıdır; masaüstüne özel olanlar stub'dır:
+
+| Komut(lar) | Mobilde |
+|---|---|
+| `indir`, `indir_toplu`, `indirmeler_ac`, `dosya_yolu`, `delete_downloaded_file`, `ses_bilgisi` | `Err("...mobilde yok")` (açık Türkçe hata) |
+| `indirme_durum`, `indirmeler_dosyalar` | boş liste/durum |
+| `indir_duraklat`, `indir_devam`, `indir_iptal` | `Ok(0)` |
+| `kuyruk_duraklat`, `kuyruk_devam`, `indirmeler_temizle` | no-op, başarılı |
+| `indirme_ayarlari`, `indirme_ayarlari_kaydet` | bellekte varsayılan ayarlar |
+| `mini_degistir`, `mini_komut` | no-op |
+| `mini_acik_mi` | `false` |
+| `mini_durum_al` | boş durum |
+| `guncelleme_denetle` | `Ok(None)` (güncelleme yok) |
+| `guncelleme_kur` | `Err("Güncellemeler mobilde mağaza üzerinden yapılır.")` |
+| `tepsi_durum` | no-op |
+| YouTube komutları, ayarlar | masaüstüyle aynı |
+
+Android eklentisi (`plugin:medya-android|...`): `medya_guncelle(caliyor, baslik, kanal, kapak)` medya bildirimini/foreground servisi günceller, `medya_durdur()` servisi kapatır. Bildirim düğmeleri arayüze `medya-komut` olayı (`{ komut: "oynat-duraklat" | "sonraki" | "onceki" }`) gönderir.

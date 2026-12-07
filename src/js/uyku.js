@@ -116,9 +116,14 @@
     menu.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - menu.offsetWidth / 2, innerWidth - menu.offsetWidth - 8))}px`;
     menu.style.top = `${Math.max(8, r.top - menu.offsetHeight - 8)}px`;
     dugme.setAttribute("aria-expanded", "true");
+    if (!katman) katman = window.SenfoniKatman?.ac(kapat) || 0; // Android geri tuşu
   }
 
+  let katman = 0;
+
   function kapat() {
+    window.SenfoniKatman?.birak(katman);
+    katman = 0;
     menu.hidden = true;
     dugme.setAttribute("aria-expanded", "false");
   }
