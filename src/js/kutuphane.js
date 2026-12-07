@@ -62,14 +62,15 @@
   });
   document.getElementById("begen")?.addEventListener("click", () => begeniDegistir(calan));
 
-  // Şarkı satırındaki hızlı ♥ (üzerine gelince görünür)
+  // Şarkı kartlarında beğeni işareti: li.begenildi (başlığın yanında küçük mor ♥).
+  // Varsa eski tarz [data-satir-begen] düğmeleri de güncellenir.
   function satirBegenleriniGuncelle() {
     const ids = new Set(oku().begenilenler.map((b) => b.id));
     document.querySelectorAll("main .sarki").forEach((li) => {
-      const d = li.querySelector("[data-satir-begen]");
-      if (!d) return;
       const aktif = ids.has(li.dataset.id);
-      if (d.classList.contains("aktif") === aktif) return;
+      if (li.classList.contains("begenildi") !== aktif) li.classList.toggle("begenildi", aktif);
+      const d = li.querySelector("[data-satir-begen]");
+      if (!d || d.classList.contains("aktif") === aktif) return;
       d.classList.toggle("aktif", aktif);
       d.setAttribute("aria-pressed", String(aktif));
       d.title = aktif ? "Beğenilenlerden çıkar" : "Beğenilenlere ekle";
@@ -81,6 +82,122 @@
     const li = d.closest(".sarki");
     if (li) begeniDegistir({ ...li.dataset });
   });
+
+  // ---------- Kartın ⋯ menüsü: beğen / beğenmekten vazgeç, YouTube'da aç ----------
+  // Menü body'de tek bir kutudur (position: fixed); hangi kart için açıldığı menuSatir'da tutulur.
+  let menu = null;
+  let menuSatir = null;
+  let menuDugme = null;
+
+  function menuKur() {
+    menu = document.createElement("div");
+    menu.className = "sarki-menu";
+    menu.setAttribute("role", "menu");
+    menu.hidden = true;
+    const oge = (veri) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "sarki-menu-oge";
+      b.setAttribute("role", "menuitem");
+      b.tabIndex = -1;
+      b.dataset[veri] = "";
+      return b;
+    };
+    const begen = oge("menuBegen");
+    begen.innerHTML = '<span class="sarki-menu-ikon" aria-hidden="true">♥</span><span data-metin></span>';
+    const yt = oge("menuYoutube");
+    yt.innerHTML = '<span class="sarki-menu-ikon" aria-hidden="true">↗</span><span>YouTube\'da aç</span>';
+    menu.append(begen, yt);
+    document.body.append(menu);
+
+    menu.addEventListener("click", (e) => {
+      const li = menuSatir;
+      if (e.target.closest("[data-menu-begen]")) {
+        menuKapat(true);
+        if (li) begeniDegistir({ ...li.dataset });
+      } else if (e.target.closest("[data-menu-youtube]")) {
+        menuKapat(true);
+        const id = li?.dataset.id || "";
+        if (id && !id.startsWith("yerel:")) hariciAc(`https://www.youtube.com/watch?v=${encodeURIComponent(id)}`);
+      }
+    });
+    menu.addEventListener("keydown", (e) => {
+      const ogeler = [...menu.querySelectorAll("[role=menuitem]")].filter((o) => !o.hidden);
+      const i = ogeler.indexOf(document.activeElement);
+      let hedef = null;
+      if (e.key === "ArrowDown") hedef = ogeler[(i + 1) % ogeler.length];
+      else if (e.key === "ArrowUp") hedef = ogeler[(i - 1 + ogeler.length) % ogeler.length];
+      else if (e.key === "Home") hedef = ogeler[0];
+      else if (e.key === "End") hedef = ogeler.at(-1);
+      else if (e.key === "Tab") menuKapat(false);
+      if (hedef) {
+        e.preventDefault();
+        hedef.focus();
+      }
+    });
+  }
+
+  const menuAcikMi = () => !!menu && !menu.hidden;
+
+  function menuAc(dugme, klavye) {
+    const li = dugme.closest(".sarki");
+    if (!li) return;
+    if (!menu) menuKur();
+    if (menuAcikMi()) menuKapat(false);
+    menuSatir = li;
+    menuDugme = dugme;
+    const begenili = begenildiMi({ id: li.dataset.id });
+    menu.querySelector("[data-menu-begen] [data-metin]").textContent = begenili ? "Beğenilerden çıkar" : "Beğenilenlere ekle";
+    menu.querySelector("[data-menu-youtube]").hidden = String(li.dataset.id || "").startsWith("yerel:");
+    menu.hidden = false;
+    // Düğmenin altına, sağ kenarına hizalı; ekrandan taşarsa üstüne aç
+    const r = dugme.getBoundingClientRect();
+    const g = menu.offsetWidth;
+    const y = menu.offsetHeight;
+    const sol = Math.max(8, Math.min(innerWidth - g - 8, r.right - g));
+    let ust = r.bottom + 6;
+    if (ust + y > innerHeight - 8) ust = Math.max(8, r.top - y - 6);
+    menu.style.left = `${sol}px`;
+    menu.style.top = `${ust}px`;
+    dugme.setAttribute("aria-expanded", "true");
+    if (klavye) menu.querySelector("[role=menuitem]:not([hidden])")?.focus();
+  }
+
+  function menuKapat(odakDugmeye) {
+    if (!menuAcikMi()) return;
+    menu.hidden = true;
+    const d = menuDugme;
+    menuSatir = null;
+    menuDugme = null;
+    if (d) {
+      d.setAttribute("aria-expanded", "false");
+      if (odakDugmeye && d.isConnected) d.focus({ preventScroll: true });
+    }
+  }
+
+  document.addEventListener("click", (e) => {
+    const d = e.target.closest("main [data-sarki-menu]");
+    if (!d) return;
+    e.preventDefault();
+    if (menuAcikMi() && menuDugme === d) menuKapat(false);
+    else menuAc(d, e.detail === 0); // Klavyeyle açıldıysa ilk öğeye odaklan
+  });
+  // Dışarı basınca kapan (aynı ⋯ düğmesi hariç: onu tıklama olayı kapatır)
+  document.addEventListener("pointerdown", (e) => {
+    if (!menuAcikMi()) return;
+    if (menu.contains(e.target) || (menuDugme && menuDugme.contains(e.target))) return;
+    menuKapat(false);
+  }, true);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && menuAcikMi()) {
+      e.preventDefault();
+      menuKapat(true);
+    }
+  });
+  // Sabit konumlu menü, kaydırınca / pencere değişince kartından kopmasın
+  window.addEventListener("scroll", () => menuKapat(false), true);
+  window.addEventListener("resize", () => menuKapat(false));
+  window.addEventListener("sayfa-yuklendi", () => menuKapat(false));
   // Listeler sonradan çizildiğinde (arama, geçmiş) kalpleri işaretle
   let begeniKare = 0;
   new MutationObserver(() => {
@@ -345,15 +462,19 @@
     if (kap.querySelector(".sarki-bolum.secim-modu")) return;
     const bolum = document.createElement("div");
     bolum.className = "sarki-bolum";
-    const ytSayisi = liste.filter((s) => !String(s.id).startsWith("yerel:")).length;
-    bolum.innerHTML = sarkiAracHTML(ytSayisi);
+    bolum.innerHTML = sarkiAracHTML(liste);
     const ol = document.createElement("ol");
     ol.className = "sarki-listesi";
     liste.forEach((s, i) => {
       const li = sarkiSatiriOlustur(s, i);
       if (s.yerel) {
         li.dataset.yerel = s.yerel;
-        if (String(s.id).startsWith("yerel:")) li.querySelector("[data-indir]")?.remove(); // YouTube kimliği yok
+        if (String(s.id).startsWith("yerel:")) {
+          // YouTube kimliği yok: indir düğmesinin yerine boş yer tutucu (sütunlar kaymasın)
+          const yer = document.createElement("span");
+          yer.className = "satir-ikon-bos";
+          li.querySelector("[data-indir]")?.replaceWith(yer);
+        }
       }
       ol.append(li);
     });

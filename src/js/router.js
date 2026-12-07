@@ -4,30 +4,16 @@
 // Rotalar: #/  #/ara?q=..&cc=1&sayfa=..  #/playlist?url=..  #/playlistlerim  #/begenilenler
 //          #/son-dinlenenler  #/indirmeler
 
-// _sarki.html makrosunun karşılığı: şarkı listesi (seçim çubuğu + satırlar). Tüm metinler kaçışlı.
-function sarkiListesiHTML(sarkilar) {
-  const satirlar = sarkilar.map((s, i) => {
-    const ortak = `data-id="${esc(s.id)}" data-baslik="${esc(s.baslik)}" data-kanal="${esc(s.kanal)}"`;
-    return `
-    <li class="sarki" ${ortak} data-kapak="${esc(s.kapak)}" data-sure="${esc(s.sure)}"${s.gomulebilir === false ? " data-calinamaz" : ""}>
-      <label class="sarki-sec" title="Seç">
-        <input type="checkbox" data-sec value="${esc(s.id)}">
-      </label>
-      <span class="sira">${i + 1}</span>
-      <img class="kapak" src="${esc(guvenliAdres(s.kapak))}" alt="" loading="lazy">
-      <div class="sarki-bilgi">
-        <div class="sarki-baslik">${esc(s.baslik)}</div>
-        <div class="sarki-kanal">${esc(s.kanal)}</div>
-      </div>
-      ${s.lisans_cc ? '<span class="rozet-cc" title="Creative Commons lisanslı: indirilebilir">CC</span>' : ""}
-      <button type="button" class="satir-begen" data-satir-begen title="Beğenilenlere ekle" aria-label="Beğen">♥</button>
-      <button type="button" class="indir-butonu" data-indir ${ortak} title="Bilgisayara indir">⬇</button>
-      <span class="sure">${esc(s.sure)}</span>
-    </li>`;
-  }).join("");
+// _sarki.html makrosunun karşılığı: şarkı listesi (başlık + sütunlar + kartlar). Tüm metinler kaçışlı.
+// Kart işaretlemesi oynatici.js'teki sarkiSatiriHTML'den gelir (sarkiSatiriOlustur ile aynı).
+// album: ALBÜM sütununda gösterilecek metin (playlist sayfasında playlist adı). Yoksa ve hiçbir
+// şarkıda "album" alanı yoksa sütun gizlenir (.albumlu sınıfı eklenmez).
+function sarkiListesiHTML(sarkilar, { album = "", baslik = "Şarkılar" } = {}) {
+  const satirlar = sarkilar.map((s, i) => sarkiSatiriHTML(s, i, { album })).join("");
+  const albumlu = !!album || sarkilar.some((s) => s && s.album);
   return `
-  <div class="sarki-bolum">
-    ${sarkilar.length ? sarkiAracHTML(sarkilar.length) : ""}
+  <div class="sarki-bolum${albumlu ? " albumlu" : ""}">
+    ${sarkilar.length ? sarkiAracHTML(sarkilar, { baslik }) : ""}
     <ol class="sarki-listesi">${satirlar}</ol>
   </div>`;
 }
@@ -494,11 +480,12 @@ function sarkiListesiHTML(sarkilar) {
       <button type="button" class="kutuphane-ekle" data-kutuphane-ekle
         data-id="${esc(bilgi.id || girdi)}" data-ad="${esc(bilgi.baslik)}" data-kanal="${esc(bilgi.kanal)}"
         data-kapak="${esc(bilgi.kapak)}" data-adet="${sarkilar.length}">Kütüphaneye ekle</button>
-      <button class="tumunu-indir" data-tumunu-indir${sarkilar.length ? "" : " hidden"}>⬇ Tümünü indir</button>
     </div>
   </div>
 </section>
-${sarkilar.length ? sarkiListesiHTML(sarkilar) : `<p class="bos">Bu playlistte çalınabilir şarkı yok.</p>`}`,
+${sarkilar.length
+    ? sarkiListesiHTML(sarkilar, { album: bilgi.baslik || "Playlist" })
+    : `<p class="bos">Bu playlistte çalınabilir şarkı yok.</p>`}`,
     };
   }
 

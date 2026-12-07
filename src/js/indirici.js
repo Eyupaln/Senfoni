@@ -77,25 +77,45 @@ function bildir(mesaj, hata = false) {
   bildirimZaman = setTimeout(() => kutu.classList.remove("gorunur"), 3800);
 }
 
-// ---------- Şarkı satırındaki buton ----------
+// ---------- Şarkı kartındaki buton ----------
+// İkonlar oynatici.js'teki SATIR_IKON'dan gelir; inerken yüzde metin olarak yazılır.
+// İçerik yalnızca değiştiğinde yeniden yazılır (yoklama her saniye çalışıyor).
+function indirIkonu(btn, tur, metin = "") {
+  const anahtar = tur === "yuzde" ? `yuzde:${metin}` : tur;
+  if (btn.dataset.ikon === anahtar) return;
+  btn.dataset.ikon = anahtar;
+  // Alt bardaki düğmenin varsayılan görünümü tasarımdaki daire içinde ok
+  if (btn.id === "calan-indir" && tur === "indir") {
+    btn.innerHTML = '<img src="tasarim/indir-daire.svg" alt="">';
+    return;
+  }
+  if (tur === "yuzde" || typeof SATIR_IKON === "undefined" || !SATIR_IKON[tur]) btn.textContent = metin || "⬇";
+  else btn.innerHTML = SATIR_IKON[tur];
+}
+
+function indirBasligi(btn, metin) {
+  btn.title = metin;
+  btn.setAttribute("aria-label", metin);
+}
+
 function butonuUygula(btn, is_) {
   btn.dataset.durum = is_.durum;
   btn.classList.toggle("aktif", is_.durum === "bekliyor" || is_.durum === "indiriliyor");
   if (is_.durum === "bekliyor") {
-    btn.textContent = "⏳";
-    btn.title = "Kuyrukta bekliyor";
+    indirIkonu(btn, "bekliyor");
+    indirBasligi(btn, "Kuyrukta bekliyor");
   } else if (is_.durum === "duraklatildi") {
-    btn.textContent = "⏸";
-    btn.title = "Duraklatıldı — devam etmek için tıkla";
+    indirIkonu(btn, "duraklatildi");
+    indirBasligi(btn, "Duraklatıldı — devam etmek için tıkla");
   } else if (is_.durum === "indiriliyor") {
-    btn.textContent = `%${Math.max(0, Math.round(is_.yuzde || 0))}`;
-    btn.title = durumMetni(is_);
+    indirIkonu(btn, "yuzde", `%${Math.max(0, Math.round(is_.yuzde || 0))}`);
+    indirBasligi(btn, durumMetni(is_));
   } else if (is_.durum === "bitti") {
-    btn.textContent = "✓";
-    btn.title = is_.dosya ? `${is_.dosya} indirildi` : "Zaten indirilmiş";
+    indirIkonu(btn, "bitti");
+    indirBasligi(btn, is_.dosya ? `${is_.dosya} indirildi` : "İndirildi");
   } else {
-    btn.textContent = "⚠";
-    btn.title = is_.hata || "İndirme başarısız";
+    indirIkonu(btn, "hata");
+    indirBasligi(btn, is_.hata || "İndirme başarısız");
   }
 }
 
@@ -109,10 +129,18 @@ function butonlariGuncelle() {
     } else if (btn.dataset.durum) {
       delete btn.dataset.durum;
       btn.classList.remove("aktif");
-      btn.textContent = "⬇";
-      btn.title = "Bilgisayara indir";
+      indirIkonu(btn, "indir");
+      indirBasligi(btn, "Bilgisayara indir");
     }
   });
+}
+
+// Düğme metni: içinde [data-etiket] varsa (ikonlu düğme) yalnız onu değiştir
+function dugmeMetni(btn, metin) {
+  const hedef = btn.querySelector("[data-etiket]") || btn;
+  if (metin === undefined) return hedef.textContent;
+  hedef.textContent = metin;
+  return metin;
 }
 
 async function indirTikla(btn) {
@@ -144,8 +172,8 @@ async function indirTikla(btn) {
   } catch (hata) {
     const mesaj = hataMetni(hata) || "İndirme başlatılamadı.";
     btn.dataset.durum = "hata";
-    btn.textContent = "⚠";
-    btn.title = mesaj;
+    indirIkonu(btn, "hata");
+    indirBasligi(btn, mesaj);
     bildir(mesaj, true);
   } finally {
     btn.disabled = false;
@@ -172,17 +200,18 @@ function aracDurumGuncelle(bolum) {
   const secBtn = bolum.querySelector("[data-secilenleri-indir]");
   if (secBtn) {
     secBtn.disabled = secili.length === 0;
-    secBtn.textContent = secili.length
-      ? `⬇ Seçilenleri indir (${secili.length})`
-      : "⬇ Seçilenleri indir";
+    dugmeMetni(secBtn, secili.length ? `Seçilenleri indir (${secili.length})` : "Seçilenleri indir");
   }
 
   document.querySelectorAll("main [data-tumunu-indir]").forEach((btn) => {
     if (btn.dataset.onay) return; // Onay beklerken metni değiştirme
     const hedef = bolumBul(btn) || document.querySelector("main .sarki-bolum");
     if (hedef !== bolum) return;
-    btn.textContent = `⬇ Tümünü indir (${kutular.length})`;
-    btn.disabled = kutular.length === 0;
+    const adet = [...bolum.querySelectorAll(".sarki")]
+      .filter((li) => li.dataset.id && !li.dataset.id.startsWith("yerel:")).length;
+    dugmeMetni(btn, "Tümünü indir");
+    btn.title = `${adet} şarkıyı indir`;
+    btn.disabled = adet === 0;
   });
 
   const hepsi = bolum.querySelector("[data-hepsini-sec]");
@@ -198,8 +227,9 @@ function secimModuDegistir(btn) {
   const bolum = bolumBul(btn);
   if (!bolum) return;
   const aktif = bolum.classList.toggle("secim-modu");
-  btn.textContent = aktif ? "✖ Vazgeç" : "☑ Seç";
+  btn.textContent = aktif ? "Vazgeç" : "Seç";
   btn.classList.toggle("aktif", aktif);
+  btn.setAttribute("aria-pressed", String(aktif));
   const kap = bolum.querySelector("[data-hepsini-sec-kap]");
   if (kap) kap.hidden = !aktif;
   if (!aktif) bolum.querySelectorAll("[data-sec], [data-hepsini-sec]").forEach((k) => { k.checked = false; });
@@ -211,8 +241,9 @@ function secimleriTemizle(bolum) {
   bolum.querySelectorAll("[data-sec], [data-hepsini-sec]").forEach((k) => { k.checked = false; });
   const modBtn = bolum.querySelector("[data-secim-modu]");
   if (modBtn) {
-    modBtn.textContent = "☑ Seç";
+    modBtn.textContent = "Seç";
     modBtn.classList.remove("aktif");
+    modBtn.setAttribute("aria-pressed", "false");
   }
   const kap = bolum.querySelector("[data-hepsini-sec-kap]");
   if (kap) kap.hidden = true;
@@ -228,9 +259,9 @@ function hepsiniSecDegistir(kutu) {
 
 async function topluIndir(sarkilar, btn) {
   if (!sarkilar.length) return false;
-  const eskiMetin = btn.textContent;
+  const eskiMetin = dugmeMetni(btn);
   btn.disabled = true;
-  btn.textContent = "Kuyruğa ekleniyor...";
+  dugmeMetni(btn, "Kuyruğa ekleniyor...");
   try {
     const veri = await invoke("indir_toplu", { sarkilar });
     const isler = veri.isler || [];
@@ -253,7 +284,7 @@ async function topluIndir(sarkilar, btn) {
     return false;
   } finally {
     btn.disabled = false;
-    btn.textContent = eskiMetin;
+    dugmeMetni(btn, eskiMetin);
     butonlariGuncelle();
     yenile();
   }
@@ -266,11 +297,11 @@ function onayIste(btn, metin) {
     delete btn.dataset.onay;
     return true;
   }
-  const eski = btn.textContent;
-  btn.textContent = metin;
+  const eski = dugmeMetni(btn);
+  dugmeMetni(btn, metin);
   btn.dataset.onay = String(setTimeout(() => {
     delete btn.dataset.onay;
-    btn.textContent = eski;
+    dugmeMetni(btn, eski);
   }, 4000));
   return false;
 }

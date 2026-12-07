@@ -27,8 +27,21 @@ let yerelIstekNo = 0; // Üst üste tıklamalarda sadece son dosya çalsın
 
 function calmaDurumuGoster(caliyor) {
   oynatBtn.classList.toggle("caliyor", caliyor); // İkon CSS'ten: oynat.svg / duraklat.svg
-  document.body.classList.toggle("muzik-caliyor", caliyor); // Ekolayzır animasyonu
+  document.body.classList.toggle("muzik-caliyor", caliyor); // Ekolayzır animasyonu + kartta ⏸ / ▶
   if ("mediaSession" in navigator) navigator.mediaSession.playbackState = caliyor ? "playing" : "paused";
+  satirOynatEtiketle();
+}
+
+// Kartlardaki ▶ düğmesinin erişilebilir adı: çalan kartta "Duraklat" / "Devam et"
+function satirOynatEtiketle() {
+  const calan = document.body.classList.contains("muzik-caliyor");
+  document.querySelectorAll("main .sarki [data-sarki-oynat]").forEach((b) => {
+    const aktif = b.closest(".sarki")?.classList.contains("caliyor");
+    const etiket = aktif ? (calan ? "Duraklat" : "Devam et") : "Çal";
+    if (b.getAttribute("aria-label") === etiket) return;
+    b.setAttribute("aria-label", etiket);
+    b.title = etiket;
+  });
 }
 
 yerelSes.addEventListener("play", () => {
@@ -162,11 +175,31 @@ function cal(i) {
   gecmiseEkle(s);
 }
 
+// Alt bardaki indir düğmesi çalan şarkıyı gösterir; durumu (kuyrukta / %N / ✓) indirici.js
+// diğer [data-indir] düğmeleri gibi günceller. Bilgisayardaki dosyalarda gizlenir.
+function calanIndirGuncelle(s) {
+  const b = el("calan-indir");
+  if (!b) return;
+  const id = s && s.id && !s.yerel && !String(s.id).startsWith("yerel:") ? String(s.id) : "";
+  b.hidden = !id;
+  if (b.dataset.id === id) return;
+  b.dataset.id = id;
+  b.dataset.baslik = (s && s.baslik) || "";
+  b.dataset.kanal = (s && s.kanal) || "";
+  delete b.dataset.durum;
+  delete b.dataset.ikon;
+  b.classList.remove("aktif");
+  if (typeof indirIkonu === "function") indirIkonu(b, "indir");
+  if (typeof indirBasligi === "function") indirBasligi(b, "Çalan şarkıyı indir");
+  if (typeof yenile === "function") yenile(); // Zaten indirilmişse ✓ hemen görünsün
+}
+
 function calanBilgisiniGoster(s) {
   el("calan-baslik").textContent = s.baslik || "";
   el("calan-kanal").textContent = s.kanal || "";
   el("calan-kapak").src = guvenliAdres(s.kapak) || "ikon.svg";
   document.title = `${s.baslik || "Senfoni"} · Senfoni`;
+  calanIndirGuncelle(s);
   vurgula();
   kilitEkrani(s);
   window.dispatchEvent(new CustomEvent("sarki-degisti", { detail: s }));
@@ -264,69 +297,69 @@ function gecmiseEkle(s) {
   gecmisGoster();
 }
 
-// Tek şarkı satırı (DOM ile kurulur; metinler textContent ile girer)
-function sarkiSatiriOlustur(s, index) {
-  const li = document.createElement("li");
-  li.className = "sarki";
-  li.dataset.id = s.id;
-  li.dataset.baslik = s.baslik || "";
-  li.dataset.kanal = s.kanal || "";
-  li.dataset.kapak = s.kapak || "";
-  li.dataset.sure = s.sure || "";
-  if (s.calinamaz !== undefined) li.dataset.calinamaz = "";
+// ---------- Şarkı kartı (liste satırı) ----------
+// Tek kaynak: sarkiSatiriHTML. router.js (HTML metni) ve sarkiSatiriOlustur (DOM) aynı işaretlemeyi üretir.
+// Tüm metinler esc() ile kaçışlıdır.
+const satirSvg = (ic) =>
+  `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>`;
+const SATIR_IKON = {
+  oynat: `<svg class="ikon-oynat" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 5.6v12.8a.9.9 0 0 0 1.4.8l10-6.4a.9.9 0 0 0 0-1.6l-10-6.4A.9.9 0 0 0 8 5.6z"/></svg>`,
+  duraklat: `<svg class="ikon-duraklat" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect fill="currentColor" x="6.5" y="5" width="4" height="14" rx="1.4"/><rect fill="currentColor" x="13.5" y="5" width="4" height="14" rx="1.4"/></svg>`,
+  indir: satirSvg(`<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>`),
+  bitti: satirSvg(`<path d="m5 12.5 4.5 4.5L19 7.5"/>`),
+  bekliyor: satirSvg(`<circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2"/>`),
+  duraklatildi: satirSvg(`<path d="M9.5 7v10M14.5 7v10"/>`),
+  hata: satirSvg(`<path d="M12 4.5 3 19.5h18z"/><path d="M12 10v4.5M12 17.3v.1"/>`),
+  daha: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg>`,
+  sec: satirSvg(`<path d="m6.5 12.5 3.6 3.6 7.4-8"/>`),
+};
 
-  const secLabel = document.createElement("label");
-  secLabel.className = "sarki-sec";
-  secLabel.title = "Seç";
-  const kutu = document.createElement("input");
-  kutu.type = "checkbox";
-  kutu.dataset.sec = "";
-  kutu.value = s.id;
-  secLabel.appendChild(kutu);
+// s: { id, baslik, kanal, kapak, sure, gomulebilir?, calinamaz?, lisans_cc?, album? }
+// album: listedeki tüm şarkılar için ALBÜM sütununa yazılacak metin (ör. playlist adı)
+function sarkiSatiriHTML(s, index, { album = "" } = {}) {
+  const id = String(s.id ?? "");
+  const baslik = String(s.baslik ?? "");
+  const kanal = String(s.kanal ?? "");
+  const kapak = String(s.kapak ?? "");
+  const sure = String(s.sure ?? "");
+  const calinamaz = s.gomulebilir === false || (s.calinamaz !== undefined && s.calinamaz !== null);
+  const albumMetni = String(s.album || album || "");
+  const kapakAdres = guvenliAdres(kapak);
+  const ortak = `data-id="${esc(id)}" data-baslik="${esc(baslik)}" data-kanal="${esc(kanal)}"`;
+  return `<li class="sarki" ${ortak} data-kapak="${esc(kapak)}" data-sure="${esc(sure)}"${calinamaz ? " data-calinamaz" : ""}>
+  <div class="sarki-sol">
+    <span class="sira">${index + 1}</span>
+    <span class="ekolayzir" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    <label class="sarki-sec" title="Seç">
+      <input type="checkbox" data-sec value="${esc(id)}" aria-label="Seç: ${esc(baslik)}">
+      <span class="sec-kutu" aria-hidden="true">${SATIR_IKON.sec}</span>
+    </label>
+  </div>
+  <img class="kapak"${kapakAdres ? ` src="${esc(kapakAdres)}"` : ""} alt="" loading="lazy">
+  <div class="sarki-bilgi">
+    <div class="sarki-baslik-satir">
+      <span class="sarki-baslik" title="${esc(baslik)}">${esc(baslik)}</span>
+      ${s.lisans_cc ? '<span class="rozet-cc" title="Creative Commons lisanslı: indirilebilir">CC</span>' : ""}
+      <span class="begeni-isaret" role="img" aria-label="Beğenildi" title="Beğenildi">♥</span>
+    </div>
+    <div class="sarki-kanal">${esc(kanal)}</div>
+  </div>
+  <span class="sarki-album" title="${esc(albumMetni)}">${esc(albumMetni)}</span>
+  <span class="sure">${esc(sure)}</span>
+  <div class="sarki-islemler">
+    <button type="button" class="satir-ikon sarki-oynat" data-sarki-oynat title="Çal" aria-label="Çal">${SATIR_IKON.oynat}${SATIR_IKON.duraklat}</button>
+    <button type="button" class="satir-ikon indir-butonu" data-indir data-ikon="indir" ${ortak} title="Bilgisayara indir" aria-label="Bilgisayara indir">${SATIR_IKON.indir}</button>
+    <button type="button" class="satir-ikon sarki-daha" data-sarki-menu aria-haspopup="menu" aria-expanded="false" title="Diğer işlemler" aria-label="Diğer işlemler">${SATIR_IKON.daha}</button>
+  </div>
+</li>`;
+}
 
-  const siraSpan = document.createElement("span");
-  siraSpan.className = "sira";
-  siraSpan.textContent = String(index + 1);
-
-  const img = document.createElement("img");
-  img.className = "kapak";
-  img.src = guvenliAdres(s.kapak);
-  img.alt = "";
-  img.loading = "lazy";
-
-  const bilgi = document.createElement("div");
-  bilgi.className = "sarki-bilgi";
-  const baslikDiv = document.createElement("div");
-  baslikDiv.className = "sarki-baslik";
-  baslikDiv.textContent = s.baslik || "";
-  const kanalDiv = document.createElement("div");
-  kanalDiv.className = "sarki-kanal";
-  kanalDiv.textContent = s.kanal || "";
-  bilgi.append(baslikDiv, kanalDiv);
-
-  const indirBtn = document.createElement("button");
-  indirBtn.type = "button";
-  indirBtn.className = "indir-butonu";
-  indirBtn.dataset.indir = "";
-  indirBtn.dataset.id = s.id;
-  indirBtn.dataset.baslik = s.baslik || "";
-  indirBtn.dataset.kanal = s.kanal || "";
-  indirBtn.title = "Bilgisayara indir";
-  indirBtn.textContent = "⬇";
-
-  const begenBtn = document.createElement("button");
-  begenBtn.type = "button";
-  begenBtn.className = "satir-begen";
-  begenBtn.dataset.satirBegen = "";
-  begenBtn.title = "Beğenilenlere ekle";
-  begenBtn.setAttribute("aria-label", "Beğen");
-  begenBtn.textContent = "♥";
-
-  const sureSpan = document.createElement("span");
-  sureSpan.className = "sure";
-  sureSpan.textContent = s.sure || "";
-
-  li.append(secLabel, siraSpan, img, bilgi, begenBtn, indirBtn, sureSpan);
+// Aynı kartın DOM hali. <template> içinde ayrıştırılır (resimler belgeye eklenene kadar yüklenmez).
+const sarkiSablonu = document.createElement("template");
+function sarkiSatiriOlustur(s, index, secenek) {
+  sarkiSablonu.innerHTML = sarkiSatiriHTML(s, index, secenek);
+  const li = sarkiSablonu.content.firstElementChild;
+  li.remove();
   return li;
 }
 
@@ -349,7 +382,7 @@ function gecmisGoster() {
         if (temizleBtn) temizleBtn.hidden = false;
         const bolum = document.createElement("div");
         bolum.className = "sarki-bolum";
-        bolum.innerHTML = sarkiAracHTML(liste.length, { tumunuCal: true });
+        bolum.innerHTML = sarkiAracHTML(liste, { tumunuCal: true });
         const ol = document.createElement("ol");
         ol.className = "sarki-listesi";
         liste.forEach((s, i) => ol.appendChild(sarkiSatiriOlustur(s, i)));
@@ -382,24 +415,69 @@ function gecmisGoster() {
   vurgula();
 }
 
-// Şarkı listesinin üstündeki seçim / toplu işlem çubuğu (_sarki.html'deki gibi)
-function sarkiAracHTML(adet, { tumunuCal = false } = {}) {
+// "3:42" / "1:02:33" → saniye (okunamazsa null)
+function sureSaniye(metin) {
+  const p = String(metin ?? "").trim().split(":");
+  if (p.length < 2 || p.length > 3 || p.some((x) => !/^\d+$/.test(x))) return null;
+  return p.reduce((t, x) => t * 60 + Number(x), 0);
+}
+
+// "5 şarkı · 18 dk 42 sn" (süresi bilinen şarkı yoksa süre kısmı yazılmaz)
+function listeOzeti(liste) {
+  let toplam = 0;
+  let bilinen = 0;
+  liste.forEach((s) => {
+    const n = sureSaniye(s && s.sure);
+    if (n !== null) {
+      toplam += n;
+      bilinen++;
+    }
+  });
+  const parcalar = [`${liste.length} şarkı`];
+  if (bilinen && toplam > 0) {
+    const sa = Math.floor(toplam / 3600);
+    const dk = Math.floor((toplam % 3600) / 60);
+    const sn = toplam % 60;
+    if (sa) parcalar.push(dk ? `${sa} sa ${dk} dk` : `${sa} sa`);
+    else if (dk) parcalar.push(sn ? `${dk} dk ${sn} sn` : `${dk} dk`);
+    else parcalar.push(`${sn} sn`);
+  }
+  return parcalar.join(" · ");
+}
+
+// Şarkı listesinin başlığı: başlık + özet, Seç / Tümünü indir, seçim çubuğu ve sütun başlıkları.
+// liste: şarkı dizisi (eski çağrılar için sayı da kabul edilir)
+function sarkiAracHTML(liste, { tumunuCal = false, baslik = "Şarkılar" } = {}) {
+  const dizi = Array.isArray(liste) ? liste : Array.from({ length: Number(liste) || 0 }, () => ({}));
+  const indirilebilir = dizi.filter((s) => !String((s && s.id) || "").startsWith("yerel:")).length;
   return `
     <div class="sarki-arac">
-      <div class="sarki-arac-sol">
-        <button type="button" class="arac-buton" data-secim-modu title="İndirmek için şarkı seç">☑ Seç</button>
+      <div class="liste-baslik-kap">
+        <h2 class="liste-baslik">${esc(baslik)}</h2>
+        <p class="liste-ozet">${esc(listeOzeti(dizi))}</p>
+      </div>
+      <div class="sarki-arac-sag">
+        ${tumunuCal ? `<button type="button" class="liste-dugme" data-tumunu-cal>${SATIR_IKON.oynat}<span>Tümünü çal</span></button>` : ""}
+        <button type="button" class="liste-dugme" data-secim-modu aria-pressed="false" title="Çalmak ya da indirmek için şarkı seç">Seç</button>
+        <button type="button" class="tumunu-indir-hap" data-tumunu-indir title="${indirilebilir} şarkıyı indir">${SATIR_IKON.indir}<span data-etiket>Tümünü indir</span></button>
+      </div>
+      <div class="sarki-arac-secim">
         <label class="hepsini-sec" data-hepsini-sec-kap hidden>
           <input type="checkbox" data-hepsini-sec> Tümünü seç
         </label>
         <span class="secili-sayi" data-secili-sayi hidden></span>
-        <button type="button" class="arac-buton" data-secilileri-cal hidden>▶ Seçilileri çal</button>
-        <button type="button" class="arac-buton" data-siraya-ekle hidden>＋ Sıraya ekle</button>
+        <span class="arac-bosluk"></span>
+        <button type="button" class="liste-dugme" data-secilileri-cal hidden>▶ Seçilileri çal</button>
+        <button type="button" class="liste-dugme" data-siraya-ekle hidden>＋ Sıraya ekle</button>
+        <button type="button" class="liste-dugme birincil" data-secilenleri-indir disabled>Seçilenleri indir</button>
       </div>
-      <div class="sarki-arac-sag">
-        ${tumunuCal ? '<button type="button" class="arac-buton birincil" data-tumunu-cal>▶ Tümünü çal</button>' : ""}
-        <button type="button" class="arac-buton" data-tumunu-indir>⬇ Tümünü indir (${Number(adet) || 0})</button>
-        <button type="button" class="arac-buton birincil" data-secilenleri-indir disabled>⬇ Seçilenleri indir</button>
-      </div>
+    </div>
+    <div class="sarki-sutunlar" aria-hidden="true">
+      <span class="sutun-sira">#</span>
+      <span class="sutun-sarki">ŞARKI</span>
+      <span class="sutun-album">ALBÜM</span>
+      <span class="sutun-sure">SÜRE</span>
+      <span class="sutun-islem">İŞLEMLER</span>
     </div>`;
 }
 
@@ -606,6 +684,7 @@ function vurgula() {
     li.classList.toggle("calinamaz", calinamaz);
     if (calinamaz) li.title = "Bu şarkının sahibi YouTube dışında çalınmasına izin vermiyor";
   });
+  satirOynatEtiketle();
 }
 
 // Sistem medya tuşları / Windows medya kutusu: şarkı adı ve ileri/geri
@@ -626,10 +705,20 @@ function kilitEkrani(s) {
   }
 }
 
-oynatBtn.onclick = () => {
+function calmaDuraklatDegistir() {
   if (sira < 0 || (!yerelMod && !hazir)) return;
   caliyorMu() ? oynaticiDuraklat() : oynaticiDevam();
-};
+}
+oynatBtn.onclick = calmaDuraklatDegistir;
+
+// Kartı çal: aynı listedeki şarkıları kuyruk yap ve o karttan başla
+// (satırın listedeki yeri kullanılır; aynı şarkı listede iki kez olabilir)
+function satiriCal(li) {
+  const liste = li.closest(".sarki-listesi") || document.querySelector("main");
+  const satirlar = [...liste.querySelectorAll(".sarki")];
+  dogrudanTiklandi = true;
+  kuyruguKur(satirlar.map((x) => ({ ...x.dataset })), satirlar.indexOf(li));
+}
 el("sonraki").onclick = sonraki;
 el("onceki").onclick = onceki;
 el("buyut").onclick = () => {
@@ -682,6 +771,18 @@ document.addEventListener("click", (e) => {
   // Seç modunu açıp kapatan butonlar kutucukları değiştirebilir
   if (e.target.closest(".sarki-arac")) calmaButonlariniSonraGuncelle();
 
+  // Karttaki ▶ / ⏸: çalan kartta duraklat / sürdür, diğerlerinde o şarkıyı çal
+  const satirOynat = e.target.closest("main [data-sarki-oynat]");
+  if (satirOynat) {
+    const satir = satirOynat.closest(".sarki");
+    if (!satir) return;
+    const calanKart = satir.classList.contains("caliyor") && !satir.classList.contains("calinamaz")
+      && kuyruk[sira]?.id === satir.dataset.id;
+    if (calanKart) calmaDuraklatDegistir();
+    else satiriCal(satir);
+    return;
+  }
+
   // Şarkıya tıklandı: aynı listedeki şarkıları kuyruk yap ve o şarkıdan başla
   const li = e.target.closest("main .sarki");
   if (li && !e.target.closest("a, button, input, label")) {
@@ -694,11 +795,7 @@ document.addEventListener("click", (e) => {
       }
       return;
     }
-    // Satırın listedeki yerini kullan (aynı şarkı listede iki kez olabilir)
-    const liste = li.closest(".sarki-listesi") || document.querySelector("main");
-    const satirlar = [...liste.querySelectorAll(".sarki")];
-    dogrudanTiklandi = true;
-    kuyruguKur(satirlar.map((x) => ({ ...x.dataset })), satirlar.indexOf(li));
+    satiriCal(li);
     return;
   }
   if (e.target.closest("[data-tumunu-cal]")) {
